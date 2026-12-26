@@ -118,7 +118,7 @@
 
   /* ---- You and your competitors, on the platforms both use ---- */
   function rivals(c) {
-    const today = c.today, sides = c.scope ? new Set((c.scope.parts || [c.scope]).map(s => compSide(s.platform))) : null, from = c.before, weeks = Math.max(1, (c.days || anGap(c.first, today) + 1) / 7);
+    const today = c.today, sides = c.scope ? new Set((c.scope.parts || [c.scope]).map(s => compSide(s.platform))) : null, from = c.before;
     const theirs = competitors.filter(x => !sides || sides.has(compSide(x.platform))).map(x => {
       const log = x.log.filter(r => r.date <= today), last = log[log.length - 1]; if (!last) return null;
       const old = from ? log.filter(r => r.date <= from).pop() || log[0] : log[0];
@@ -127,19 +127,17 @@
     const on = new Set(theirs.map(r => compSide(r.platform)));
     const own = c.groups.filter(g => on.has(compSide(g.platform))).map(g => {
       const x = anChange([g], "followers", today, from); if (x.cur === null) return null;
-      const base = x.diff === null ? null : x.cur - x.diff, one = c.groups.filter(o => o.platform === g.platform).length < 2;
-      const mine = c.done.filter(p => p.platform === g.platform && (one || anNorm(p.account) === anNorm(g.account))).length;
-      return { me: true, name: g.account || g.platform, platform: g.platform, followers: x.cur, pct: base > 0 ? x.diff / base * 100 : null, week: mine / weeks };
+      const base = x.diff === null ? null : x.cur - x.diff;
+      return { me: true, name: g.account || g.platform, platform: g.platform, followers: x.cur, pct: base > 0 ? x.diff / base * 100 : null, week: anOwnWeek(g, today) };
     }).filter(Boolean);
     return { theirs, rows: [...own, ...theirs].sort((a, b) => (b.pct ?? -1e9) - (a.pct ?? -1e9)), own };
   }
   function rivalsHTML(c) {
     const { rows, theirs, own } = rivals(c), open = '<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args=\'["competitors"]\'>Open Competitors</button>', shown = [...rows.filter(r => r.me).slice(0, 2), ...rows.filter(r => !r.me).slice(0, 3)].sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
     const rank = own.filter(r => r.pct !== null).map(r => rows.indexOf(r) + 1).sort((a, b) => a - b)[0], me = rank && rows[rank - 1];
-    const sample = c.sample || theirs.length > 0 && competitors.every(compIsSample);
     return `<section class="panel an-rivals">${head("You and your competitors", "Same platforms, fastest growth first", theirs.length ? open : "")}${!theirs.length
       ? `<div class="an-auto"><b>${competitors.length ? "None on this platform" : "No competitor yet"}</b><p>${competitors.length ? "Add one with its followers to compare." : "Add three accounts you want to beat and note their followers once a week."}</p><button type="button" class="btn small" data-act="openSection" data-ev="click" data-args='["competitors"]'>Open Competitors</button></div>`
-      : `<p class="an-say">${esc(!own.length ? "Log followers of your own account there to compare." : me ? `${me.name} grows ${rank === 1 ? "fastest" : "as number " + rank} of ${rows.length}.` : "Log your followers once more to see your growth.")}</p><table class="an-table an-cmp an-riv-t"><thead><tr><th scope="col">Account</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Posts a week</th></tr></thead><tbody>${shown.map(r => `<tr class="${r.me ? "sel" : ""}"><th scope="row"><span class="an-cmp-a">${anChip(r.platform, "pl")}<span>${esc(r.name)}<small>${r.me ? "You, " : ""}${esc(r.platform)}</small></span></span></th><td class="num" data-l="Followers">${anBig(r.followers)}</td><td class="num" data-l="Growth">${r.pct === null ? '<span class="an-nil">One record</span>' : `<span class="an-delta ${r.pct > 0 ? "up" : r.pct < 0 ? "down" : ""}"><b>${compPct(r.pct)}</b></span>`}</td><td class="num" data-l="Posts a week">${r.week === null ? '<span class="an-nil">Not noted</span>' : compWeek(r.week)}</td></tr>`).join("")}</tbody></table>${rows.length > shown.length || sample ? `<p class="an-note">${[rows.length > shown.length ? shown.length + " of " + rows.length + " accounts." : "", sample ? "Includes sample accounts." : ""].filter(Boolean).join(" ")}</p>` : ""}`}</section>`;
+      : `<p class="an-say">${esc(!own.length ? "Log followers of your own account there to compare." : me ? `${me.name} grows ${rank === 1 ? "fastest" : "as number " + rank} of ${rows.length}.` : "Log your followers once more to see your growth.")}</p><table class="an-table an-cmp an-riv-t"><thead><tr><th scope="col">Account</th><th scope="col" class="num">Followers</th><th scope="col" class="num">Growth</th><th scope="col" class="num">Posts a week</th></tr></thead><tbody>${shown.map(r => `<tr class="${r.me ? "sel" : ""}"><th scope="row"><span class="an-cmp-a">${anChip(r.platform, "pl")}<span>${esc(r.name)}<small>${r.me ? "You, " : ""}${esc(r.platform)}</small></span></span></th><td class="num" data-l="Followers">${anBig(r.followers)}</td><td class="num" data-l="Growth">${r.pct === null ? '<span class="an-nil">One record</span>' : `<span class="an-delta ${r.pct > 0 ? "up" : r.pct < 0 ? "down" : ""}"><b>${compPct(r.pct)}</b></span>`}</td><td class="num" data-l="Posts a week">${r.week === null ? '<span class="an-nil">Not noted</span>' : compWeek(r.week)}</td></tr>`).join("")}</tbody></table>${rows.length > shown.length ? `<p class="an-note">${shown.length} of ${rows.length} accounts.</p>` : ""}`}</section>`;
   }
 
   /* The same numbers for the Client report and the text report. Goals and competitors stay inside the app. */

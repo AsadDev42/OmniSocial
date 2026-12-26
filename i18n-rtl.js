@@ -89,7 +89,7 @@
       timeFormatLabel: "Time format",
       time12h: "12-hour (AM/PM)",
       time24h: "24-hour (00:00–23:59)",
-      clockPreviewLabel: "Formatted sample",
+      clockPreviewLabel: "Preview",
       resetEnglish: "Reset to English",
       notifTitle: "Notifications & Email Digest",
       notifSub: "Manage server notifications, active system announcements, and batched email digest preferences.",

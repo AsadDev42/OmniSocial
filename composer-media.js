@@ -3065,16 +3065,6 @@
     dialog.append(band);
     sec.append(dialog);
 
-    // Sample cleanup remains available only for legacy accounts, not in Add account.
-    const clearSamples = document.createElement("button");
-    clearSamples.type = "button";
-    clearSamples.id = "qa-clear-samples";
-    clearSamples.className = "plain";
-    clearSamples.textContent = "Remove sample accounts";
-    sampleNote.after(clearSamples);
-    const syncSamples = () => { clearSamples.hidden = sampleNote.hidden; };
-    syncSamples();
-    new MutationObserver(syncSamples).observe(sampleNote, { attributes: true, attributeFilter: ["hidden"] });
 
     const status = $("qa-save-status");
     let accountListAtOpen,returnToAccountEditorOpener=null;
@@ -3171,26 +3161,6 @@
       notify("Account saved in this browser. It is not connected to a provider.");
     });
 
-    clearSamples.addEventListener("click", () => {
-      if (typeof PLATFORMS === "undefined") return;
-      const before = PLATFORMS.length;
-      const kept = PLATFORMS.filter(p => !isUnconnectedStarterAccount(p));
-      if (kept.length === before) {
-        syncSamples();
-        return notify("No sample accounts left to remove");
-      }
-      try {
-        if (!writeBrowserAccountList(kept)) return notify("The account list changed. Reload before removing samples.");
-      } catch {
-        return notify("Could not remove sample accounts. Nothing changed.");
-      }
-      PLATFORMS.splice(0, PLATFORMS.length, ...kept);
-      if (typeof renderAccounts === "function") renderAccounts();
-      if (typeof renderConnect === "function") renderConnect();
-      if (typeof refreshAccountDropdowns === "function") refreshAccountDropdowns();
-      syncSamples();
-      notify("Removed " + (before - kept.length) + " sample " + (before - kept.length === 1 ? "account" : "accounts"));
-    });
   }
 
   // ---- Delegated Click Handlers (Preview Carousel Nav + IG 3x3 Grid Preview) ----

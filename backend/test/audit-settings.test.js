@@ -107,7 +107,7 @@ test('5: "Clear everything" leaves an empty account list', () => {
   app.run('Object.keys(localStorage);localStorage.clear();' + line);
   const next = loadApp({ storage: { 'sm-demo-off': app.storage.getItem('sm-demo-off'), 'sm-accounts-list': app.storage.getItem('sm-accounts-list') } });
   assert.deepEqual(names(next), []);
-  assert.ok(names(loadApp()).length > 0, 'the first visit is unchanged');
+  assert.deepEqual(names(loadApp()), [], 'a first visit brings no account of somebody else');
 });
 
 test('6: My team shows the photo chosen in Settings, new and old place', () => {

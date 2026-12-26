@@ -150,7 +150,7 @@ function whatsappExtra(){
   const {chats:pChats,automation:pAuto,tools:pTools,setup:pSetup}=panels;
 
   // 3. Existing live blocks move into their panel, listeners and all
-  const waInbox=$("#wa-inbox",sec),rulePreview=$("#wa-rule-preview",sec),connMethods=$(".wa-connection-methods",sec);
+  const waInbox=$("#wa-inbox",sec),rulePreview=$("#wa-rule-preview",sec);
   const companion=$("#wa-companion",sec),related=$(".wa-related",sec);
   const agentPrefs=$$(":scope > details.wa-companion",sec).find(d=>d!==companion);
   const triageBar=$("#wa-triage-bar",sec),listPane=$(".wa-list-pane",sec);
@@ -180,7 +180,7 @@ function whatsappExtra(){
   if(rulePreview){rulePreview.hidden=false;rulePreview.open=false;$("summary",rulePreview).textContent="Close the editor";$("#wt-wa-auto-extra",pAuto).appendChild(rulePreview);}
   if(agentPrefs){agentPrefs.classList.add("wa-sec");$("#wa-auto-side",pAuto).appendChild(agentPrefs);}
 
-  const TOOLS=[["followups","Follow-ups","bell"],["broadcast","Broadcast list","send"],["link","Link and QR code","qr"],["services","Services and prices","tag"],["numbers","Numbers","chart"],["profile","Business profile","shop"],["move","Import and export","save"]];
+  const TOOLS=[["followups","Reminders","bell"],["broadcast","Broadcast list","send"],["link","Link and QR code","qr"],["services","Services and prices","tag"],["numbers","Numbers","chart"],["profile","Business profile","shop"],["move","Import and export","save"]];
   const RULES=[["Write only to people who gave you their number and agreed to get messages from your business.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
     ["Tell them how to stop, and stop when anyone asks, in WhatsApp or anywhere else.","WhatsApp Business Messaging Policy, 1 Jan 2026","https://whatsappbusiness.com/policy/"],
     ["A yes counts when they knew it was for your business. Form, call, chat or paper are all fine.","Meta for Developers, 16 Jun 2026","https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in"],
@@ -189,13 +189,8 @@ function whatsappExtra(){
       <button type="button" class="chat-quiet wa-tool-back" data-wa-tool-back>${ico("back")}All tools</button>
       <div class="wa-sec-head"><div><h3 id="wa-tool-${id}" tabindex="-1">${title}</h3>${text?`<p>${text}</p>`:""}</div>${act}</div>${html}</section>`;
   pTools.innerHTML=`<div class="wa-tools" id="wt-wa-extra"><nav class="wa-tools-nav" aria-label="WhatsApp tools">${TOOLS.map(([id,label,pic])=>`<button type="button" data-wa-pick="${id}">${ico(pic,20)}<span>${label}<small data-wa-state="${id}"></small></span></button>`).join("")}</nav><div class="wa-tools-body">
-    ${tool("followups","Follow-ups","A reminder here, in the chat and under the bell. You send the message yourself.",`
-      <form id="wa-fu-form" class="v-form" hidden><label class="wt-field">Chat<select id="wa-fu-chat"></select></label>
-      <label class="wt-field">Message to send<textarea id="wt-wa-msg" rows="2" maxlength="1000" placeholder="Hi, did you get a chance to look at the packages?"></textarea></label>
-      <div class="wa-field-pair"><label class="wt-field">Remind me<input id="wt-wa-when" type="datetime-local"></label>
-      <label class="wt-field">Label<select id="wt-wa-label"><option>New lead</option><option>Hot lead</option><option>Customer</option><option>Follow-up</option></select></label></div>
-      <div class="wt-status" role="status"></div><div class="wt-row"><button type="submit" class="btn" id="wa-fu-save">Add follow-up</button><button type="button" class="ghost" id="wa-fu-cancel">Cancel</button></div></form>
-      <ul class="v-rows" id="wt-wa-sched-list"></ul>`,'<button type="button" class="btn" id="wa-fu-new">Add follow-up</button>')}
+    ${tool("followups","Reminders","Shown here, in the chat and under the bell. You send the message yourself.",`
+      <ul class="v-rows" id="wt-wa-sched-list"></ul>`,'<button type="button" class="btn" id="wa-fu-new">Add reminder</button>')}
     ${tool("broadcast","Broadcast list","Write once, then go through the people one by one. WhatsApp opens with the text and you press Send.",`<div class="v-form">
       <label class="wt-field">Message<textarea id="wa-bc-text" rows="4" maxlength="1000" placeholder="Hi {name}, our new packages are ready. Want the details?" aria-describedby="wa-bc-help"></textarea></label>
       <label class="wa-check"><input type="checkbox" id="wa-bc-stop"> <span id="wa-bc-help">End with “Reply STOP to get no more messages.” {name} becomes the first name.</span></label>
@@ -237,13 +232,17 @@ function whatsappExtra(){
     <section class="wa-sec" id="wa-setup-steps"><h3>Connect the official number</h3><ol class="wa-steps">
       <li><div><b>Choose a number</b><p>It must be able to get a text or a call. Remove it from the WhatsApp app first if Meta asks.</p></div></li>
       <li><div><b>Add WhatsApp to your business at Meta</b><p>Create a business account and an app with WhatsApp in it. Meta shows each step.</p></div><a class="ghost small" href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer">Open Meta’s guide</a></li>
-      <li><div><b>Start the WhatsApp service</b><p>The person who runs your server does this once. The commands are below.</p><p class="wa-step-state" id="wa-step-service" role="status"></p></div><span class="wt-row"><button type="button" class="ghost small" id="wa-step-check">Check it</button><button type="button" class="ghost small" id="wa-step-how">See the commands</button></span></li>
-      <li><div><b>Link the number to your workspace</b><p>Add the number in the service dashboard. Then ask your server owner to link the service to your OmniSocial workspace.</p></div></li>
+      <li><div><b>Start the WhatsApp service</b><p>The person who runs your server does this once. Send them the steps.</p><p class="wa-step-state" id="wa-step-service" role="status"></p></div><span class="wt-row"><button type="button" class="ghost small" id="wa-step-check">Check it</button><button type="button" class="ghost small" id="wa-step-how">Copy the steps</button></span></li>
+      <li><div><b>Link the number to your workspace</b><p>Your server owner adds it in the service and links it to your workspace.</p></div></li>
       <li><div><b>Sign in here</b><p>The shared inbox opens in Chats after you sign in. Your chats on this device stay saved.</p><p class="wa-step-state" id="wa-step-account"></p></div><button type="button" class="ghost small" id="wa-step-signin">Open sign-in</button></li></ol></section>`;
-  if(companion){companion.classList.add("wa-sec");if(connMethods)$("summary",companion).after(connMethods);setupStack.appendChild(companion);}
+  if(companion){companion.classList.add("wa-sec");setupStack.appendChild(companion);}
   if(related)setupStack.appendChild(related);
   pSetup.appendChild(setupStack);
   sec.prepend(head,tabBar,pChats,pAuto,pTools,pSetup);
+
+  // For the person who runs the server. They are copied, never shown here.
+  const SERVER_STEPS=["WhatsApp service for OmniSocial","1. cd whatsapp-tool","2. npm install","3. npm run build","4. Copy apps/api/.env.example to apps/api/.env","5. Set OWNER_EMAIL, OWNER_PASSWORD and JWT_SECRET in that file",
+    "6. npm start, the dashboard opens at http://localhost:4000","7. Connect the business number there through Meta Cloud API","8. Link the service to our OmniSocial workspace","9. Send us the https address of the service","More: whatsapp-tool/README.md"];
 
   // 4. Painting
   const when=at=>{const d=new Date(at);return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})+", "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
@@ -272,7 +271,8 @@ function whatsappExtra(){
       +saved.optOut.map(w=>`<button type="button" class="chat-label" data-wa-unstop="${esc(w)}" aria-label="Remove ${esc(w)}">${esc(w)}${ico("close",14)}</button>`).join("");
   };
   const paintAuto=()=>{
-    const list=inboxApi()?.ruleList?.()||[],on=list.some(r=>r.editable);
+    const all=inboxApi()?.ruleList?.()||[],on=all.some(r=>r.editable);
+    const list=on?all.filter(r=>r.key!=="keyword"||r.keyword||r.reply.trim()):all; /* the button above adds the first keyword reply */
     $("#wa-reply-add",pAuto).hidden=!on;
     $("#wa-reply-list",pAuto).innerHTML=list.map(r=>{
       const text=r.reply.trim(),what=r.keyword?"the reply for "+r.keyword:"the "+r.label+" reply",key=esc(r.key);
@@ -289,19 +289,13 @@ function whatsappExtra(){
     }).join("");
   };
   const paintFollowups=()=>{
-    const pick=$("#wa-fu-chat",pTools),cur=pick.value,list=threads();
-    pick.innerHTML=list.length?list.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(""):'<option value="">No chats yet</option>';
-    if(list.some(t=>t.id===cur))pick.value=cur;
-    if(!$("#wt-wa-when",pTools).value){
-      const d=new Date();d.setDate(d.getDate()+1);d.setHours(10,0,0,0);
-      $("#wt-wa-when",pTools).value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
-    }
+    const list=threads();
     $("#wt-wa-sched-list",pTools).innerHTML=saved.scheduled.map(it=>({it,id:esc(it.id),who:esc(it.name||"WhatsApp"),at:Date.parse(it.at||"")})).sort((a,b)=>(a.at||Infinity)-(b.at||Infinity)).map(({it,id,who,at})=>
-      row(who,`${esc(it.msg||"")}<br>${at&&at<=Date.now()?'<b class="wa-due">Due</b> ':""}${esc([at?when(at):it.when,it.label].filter(Boolean).join(" · "))}`,
-        `<button type="button" class="chat-btn" data-wa-open="${id}">${it.chat?"Open chat":"Start chat"}</button><button type="button" class="chat-quiet" data-wa-del-sched="${id}" aria-label="Mark the follow-up for ${who} as done">Done</button>`
-        +rowMenu("More for the follow-up for "+who,menuBtn(`data-wa-edit-sched="${id}"`,"edit","Change")),"",faceChip(it.name||"WhatsApp"))).join("")
-      ||(list.length?none("No follow-up yet.","Pick a chat and a time, and you are reminded when it is time to write."):none("No follow-up yet.","Add a chat first, then you can set a reminder for it."));
-    $("#wa-fu-new",pTools).hidden=!list.length||!$("#wa-fu-form",pTools).hidden;
+      row(who,`${it.msg?esc(it.msg)+"<br>":""}${at&&at<=Date.now()?'<b class="wa-due">Due</b> ':""}${esc([at?when(at):it.when,it.label].filter(Boolean).join(" · "))}`,
+        `<button type="button" class="chat-btn" data-wa-open="${id}">${it.chat?"Open chat":"Start chat"}</button><button type="button" class="chat-quiet" data-wa-del-sched="${id}" aria-label="Mark the reminder for ${who} as done">Done</button>`
+        +rowMenu("More for the reminder for "+who,menuBtn(`data-wa-edit-sched="${id}"`,"edit","Change")),"",faceChip(it.name||"WhatsApp"))).join("")
+      ||(list.length?none("No reminder yet.","Pick a chat and a time."):none("No reminder yet.","Add a chat first."));
+    $("#wa-fu-new",pTools).hidden=!list.length;
     toolStates();
   };
   // The line under each tool's name says what is in it.
@@ -309,24 +303,6 @@ function whatsappExtra(){
     const due=saved.scheduled.filter(x=>Date.parse(x.at||"")<=Date.now()).length,n=saved.scheduled.length,agreed=reachable("").filter(c=>c.waConsent).length,link=waChatLink(saved.link);
     const say={followups:due?due+" due":n?n+" planned":"",broadcast:agreed?plural(agreed,"person","people")+" agreed":"",link:link?"Ready":"Add your number",services:saved.services.length?String(saved.services.length):"",profile:saved.profile.name||""};
     $$("[data-wa-state]",pTools).forEach(el=>{el.textContent=say[el.dataset.waState]||"";});
-  };
-  let changing="";
-  const editFollowup=(it,open=!!it)=>{
-    changing=it?it.id:"";
-    $("#wa-fu-form",pTools).hidden=!open;$("#wa-fu-new",pTools).hidden=open||!threads().length;
-    if(open&&!it)$("#wa-fu-chat",pTools).focus();
-    if(it){
-      const pick=$("#wa-fu-chat",pTools),at=new Date(it.at);
-      if(![...pick.options].some(o=>o.value===it.chat))pick.add(new Option(it.name||"WhatsApp",it.chat||""));
-      pick.value=it.chat||"";$("#wt-wa-msg",pTools).value=it.msg||"";
-      const label=$("#wt-wa-label",pTools),word=it.label||"Follow-up"; /* A label from a funnel is not in the list. */
-      if(![...label.options].some(o=>o.value===word))label.add(new Option(word,word));
-      label.value=word;
-      if(!isNaN(at))$("#wt-wa-when",pTools).value=new Date(at-at.getTimezoneOffset()*60000).toISOString().slice(0,16);
-      $("#wt-wa-msg",pTools).focus();
-    }else{$("#wt-wa-msg",pTools).value="";$("#wt-wa-when",pTools).value="";}
-    $("#wa-fu-save",pTools).textContent=it?"Save changes":"Add follow-up";
-    $(".wt-status",$("#wa-fu-form",pTools)).textContent="";
   };
   const followupsChanged=()=>{paintFollowups();renderNavCounts();document.dispatchEvent(new Event("wa-followups-change"));};
   // Everyone with a number who did not ask to stop. A broadcast goes only to those of them who agreed.
@@ -352,13 +328,13 @@ function whatsappExtra(){
   const chooseAgreed=()=>{
     const list=reachable($("#wa-bc-stage",pTools).value),dlg=document.createElement("dialog"),ways=inboxApi().consentWays;
     dlg.className="ask wa-dialog";dlg.setAttribute("aria-labelledby","wa-ag-title");
-    dlg.innerHTML=`<form class="ask-pad" method="dialog"><h3 id="wa-ag-title">Who agreed to get broadcasts?</h3><p class="sub">Tick only people who gave you their number and said yes to messages from your business.</p>
+    dlg.innerHTML=`<form class="ask-pad" method="dialog"><div class="wa-dialog-head"><h3 id="wa-ag-title">Who agreed to get broadcasts?</h3>${inboxApi().dialogX('data-ag="close"')}</div><p class="sub">Tick only people who gave you their number and said yes to messages from your business.</p>
       <input type="search" id="wa-ag-find" aria-label="Search people" placeholder="Search" autocomplete="off"${list.length<8?" hidden":""}>
       <ul class="wa-agree">${list.map(c=>`<li><label><input type="checkbox" value="${esc(c.id)}"${c.waConsent?" checked":""}>${faceChip(c.name||"?","","s")}<span>${esc(c.name||"No name")}<small>${esc(c.waConsent?"Agreed "+(ways.find(w=>w[0]===c.waConsent.how)?.[1]||"")+", "+new Date(c.waConsent.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):inboxApi().phoneText(c.phone))}</small></span></label></li>`).join("")}</ul>
       <label class="wt-field">The people you tick now agreed<select id="wa-ag-how">${options(ways,"whatsapp")}</select></label>
       <div class="ask-actions"><button type="button" class="ghost" data-ag="close">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
     $("#wa-ag-find",dlg).addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase();$$("li",dlg).forEach(li=>{li.hidden=!li.textContent.toLowerCase().includes(q);});});
-    $("[data-ag]",dlg).addEventListener("click",()=>dlg.close());
+    dlg.addEventListener("click",e=>{if(e.target.closest("[data-ag]"))dlg.close();});inboxApi().closeBeside(dlg);
     $("form",dlg).addEventListener("submit",e=>{
       e.preventDefault();
       const on=$$("input[type=checkbox]",dlg).filter(x=>x.checked!==x.defaultChecked),yes=on.filter(x=>x.checked).map(x=>x.value),no=on.filter(x=>!x.checked).map(x=>x.value);
@@ -379,18 +355,18 @@ function whatsappExtra(){
     if(saved.broadcast.text!==text||!all.some(c=>!(saved.broadcast.done||[]).includes(c.id)))saved.broadcast={text,done:[],at:new Date().toISOString(),...(saved.broadcast.stop===false?{stop:false}:{})};
     if(!keep())return;
     const words=c=>inboxApi().withName(text,c.name)+(saved.broadcast.stop===false?"":STOP_LINE);
-    const dlg=document.createElement("dialog"),skipped=[];let opened=false;
+    const dlg=document.createElement("dialog"),skipped=[],X=inboxApi().dialogX('data-bc="close"');let opened=false;
     dlg.className="ask wa-dialog";dlg.id="wa-bc-dialog";dlg.setAttribute("aria-labelledby","wa-bc-title");
     const left=()=>all.filter(c=>!saved.broadcast.done.includes(c.id)&&!skipped.includes(c.id));
     const step=()=>{
       const c=left()[0],n=saved.broadcast.done.length;
       if(!c){
-        dlg.innerHTML=`<div class="ask-pad"><h3 id="wa-bc-title">End of the list</h3><p class="sub">${n} marked as sent${skipped.length?", "+skipped.length+" skipped":""}.</p><div class="ask-actions"><button type="button" class="btn" data-bc="close">Close</button></div></div>`;
+        dlg.innerHTML=`<div class="ask-pad"><div class="wa-dialog-head"><h3 id="wa-bc-title">End of the list</h3>${X}</div><p class="sub">${n} marked as sent${skipped.length?", "+skipped.length+" skipped":""}.</p><div class="ask-actions"><button type="button" class="btn" data-bc="close">Close</button></div></div>`;
         return $("[data-bc]",dlg).focus();
       }
-      const num=inboxApi().readNumber(c.phone),msg=words(c);
-      dlg.innerHTML=`<div class="ask-pad"><p class="meta-text">Person ${n+skipped.length+1} of ${all.length}</p><h3 id="wa-bc-title">${esc(c.name)}</h3><p class="sub">${esc(num.text||c.phone)}</p>
-        <p class="wa-bc-msg">${esc(msg)}</p><p class="wa-dialog-error" role="alert">${num.error?esc(num.error)+" Fix it in Contacts.":""}</p>
+      const num=inboxApi().readNumber(c.phone),msg=words(c),over=!opened&&inboxApi().overLimit();
+      dlg.innerHTML=`<div class="ask-pad"><div class="wa-dialog-head"><h3 id="wa-bc-title">${esc(c.name)}</h3>${X}</div><p class="sub">${esc(num.text||c.phone)}, person ${n+skipped.length+1} of ${all.length}</p>
+        <p class="wa-bc-msg">${esc(msg)}</p><p class="wa-dialog-error" role="alert">${num.error?esc(num.error)+" Fix it in Contacts.":over?"You reached your daily limit. "+over+" sent today.":""}</p>
         <div class="ask-actions"><button type="button" class="plain" data-bc="close">Stop here</button><button type="button" class="ghost" data-bc="skip">Skip</button>
         ${opened?'<button type="button" class="ghost" data-bc="open">Open again</button><button type="button" class="btn" data-bc="sent">I sent it, next</button>':`<button type="button" class="btn" data-bc="open"${num.error?" disabled":""}>Open in WhatsApp</button>`}</div></div>`;
       ($(".btn:not(:disabled)",dlg)||$("[data-bc=skip]",dlg)).focus();
@@ -470,7 +446,7 @@ function whatsappExtra(){
     const sum=k=>slots.reduce((a,s)=>a+s[k],0),got=sum("in"),out=sum("out");waits.sort((a,b)=>a-b);
     $$("[data-wa-days]",pTools).forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.waDays)===days)));
     if(!got&&!out){box.innerHTML=`<div class="empty"><b>Nothing in these ${days} days.</b> Messages you add and replies you mark as sent are counted here.</div>`;return;}
-    const top=Math.max(...slots.map(s=>Math.max(s.in,s.out)),4),nice=Math.ceil(top/4)*4,W=640,H=200,L=28,B=22,step=(W-L)/days,bar=Math.min(16,(step-6)/2),y=n=>8+(H-B-8)*(1-n/nice);
+    const top=Math.max(...slots.map(s=>Math.max(s.in,s.out)),4),nice=Math.ceil(top/4)*4,W=Math.round(box.clientWidth)||640,H=200,L=28,B=22,step=(W-L)/days,bar=Math.min(16,(step-6)/2),y=n=>8+(H-B-8)*(1-n/nice);
     const day=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short"}),pillar=(x,n,cls)=>n?`<path class="${cls}" d="M${x} ${H-B}V${y(n)+Math.min(4,bar/2)}q0-${Math.min(4,bar/2)} ${Math.min(4,bar/2)}-${Math.min(4,bar/2)}h${bar-2*Math.min(4,bar/2)}q${Math.min(4,bar/2)} 0 ${Math.min(4,bar/2)} ${Math.min(4,bar/2)}V${H-B}z"/>`:"";
     box.innerHTML=`<dl class="v-stats"><div><dt>Messages from people</dt><dd>${got}</dd></div><div><dt>Replies marked as sent</dt><dd>${out}</dd></div><div><dt>New chats</dt><dd>${newChats}</dd></div>${waits.length?`<div><dt>Usual time to answer</dt><dd>${howLong(waits[Math.floor(waits.length/2)])}</dd></div>`:""}</dl>
       <figure class="wa-chart"><figcaption><span class="is-in">From people</span><span class="is-out">Marked as sent</span></figcaption>
@@ -486,7 +462,7 @@ function whatsappExtra(){
 
   const paintSetup=()=>{
     const state=$(".wa-setup",sec)?.dataset.waState,signed=typeof backend==="object"&&!!backend.token;
-    $("#wa-step-service",pSetup).textContent={reachable:"The service answers.",checking:"Checking…",unavailable:"The service does not answer. Details are below.",unsaved:"Save the new address below, then check it."}[state]||"Not checked yet.";
+    $("#wa-step-service",pSetup).textContent={reachable:"The service answers.",checking:"Checking…",unavailable:"The service does not answer.",unsaved:"Save the new address below."}[state]||"Not checked yet.";
     $("#wa-step-account",pSetup).textContent=signed?"You are signed in.":"You are not signed in.";
     $("#wa-step-signin",pSetup).hidden=signed;
   };
@@ -495,7 +471,9 @@ function whatsappExtra(){
   const pickTool=(id,open=true)=>{
     picked=TOOLS.some(t=>t[0]===id)?id:"followups";
     $("#wt-wa-extra",pTools).classList.toggle("is-open",open);
-    $$("[data-wa-pick]",pTools).forEach(b=>{if(b.dataset.waPick===picked)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});
+    /* on a phone the list stands alone, so nothing in it is chosen until a tool opens */
+    const shown=open||!matchMedia("(max-width:959px)").matches;
+    $$("[data-wa-pick]",pTools).forEach(b=>{if(shown&&b.dataset.waPick===picked)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});
     $$("[data-wa-tool]",pTools).forEach(s=>{s.hidden=s.dataset.waTool!==picked;});
     if(picked==="numbers")paintNumbers();
   };
@@ -529,6 +507,8 @@ function whatsappExtra(){
   let here=sec.classList.contains("active");
   new MutationObserver(()=>{const on=sec.classList.contains("active");if(on&&!here)repaint();here=on;}).observe(sec,{attributes:true,attributeFilter:["class"]});
   window.addEventListener("storage",e=>{if([WA_TOOLS_KEY,"sm-contacts"].includes(e.key)&&here)repaint();});
+  /* A choice in a row menu closes the menu first, so no sheet stays behind a dialog. */
+  sec.addEventListener("click",e=>{const d=e.target.closest(".wa-row-more .chat-menu-item")?.closest("details");if(d){d.open=false;$("summary",d).focus({preventScroll:true});}},true);
   sec.addEventListener("click",e=>$$(".wa-row-more[open]",sec).forEach(d=>{if(!d.contains(e.target))d.open=false;}));
   sec.addEventListener("keydown",e=>{const d=e.key==="Escape"&&e.target.closest(".wa-row-more[open]");if(d){d.open=false;$("summary",d).focus();}});
   tabBar.addEventListener("click",e=>{const b=e.target.closest("[data-wa-tab]");if(b)setTab(b.dataset.waTab);});
@@ -542,8 +522,8 @@ function whatsappExtra(){
   pSetup.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.id==="wa-step-signin")openSettings(true);
-    if(b.id==="wa-step-check")$('.wa-setup [data-act="checkWhatsApp"]',sec)?.click();
-    if(b.id==="wa-step-how"){companion.open=true;const guide=$("#wa-setup-guide",sec);guide.open=true;guide.scrollIntoView({block:"start"});$("summary",guide).focus({preventScroll:true});}
+    if(b.id==="wa-step-check")checkWhatsApp();
+    if(b.id==="wa-step-how")copyText(SERVER_STEPS.join("\n"),"Steps copied. Send them to your server owner.");
   });
   const service=$(".wa-setup",sec);if(service)new MutationObserver(paintSetup).observe(service,{attributes:true,attributeFilter:["data-wa-state"]});
 
@@ -647,25 +627,11 @@ function whatsappExtra(){
     const at=saved.scheduled.findIndex(x=>x.id===id);if(at<0)return;
     const [gone]=saved.scheduled.splice(at,1);
     if(!keep())return;
-    if(changing===id)editFollowup(null);
     const mine=fromFunnel(gone)&&!funnelKnows; /* The funnel page hears the Done button in this list by itself. */
     if(mine)funnelStep(gone,true,"Follow-up done: "+gone.label);
     followupsChanged();
-    toast("Follow-up done",()=>{if(!change(s=>{if(!s.scheduled.some(x=>x.id===gone.id))s.scheduled.push(gone);}))return;if(mine)funnelStep(gone,false,"Follow-up is open again");followupsChanged();});
+    toast("Reminder done",()=>{if(!change(s=>{if(!s.scheduled.some(x=>x.id===gone.id))s.scheduled.push(gone);}))return;if(mine)funnelStep(gone,false,"Follow-up is open again");followupsChanged();});
   };
-  $("#wa-fu-form",pTools).addEventListener("submit",e=>{
-    e.preventDefault();
-    const st=$(".wt-status",e.target),pick=$("#wa-fu-chat",pTools),box=$("#wt-wa-msg",pTools),time=$("#wt-wa-when",pTools);
-    const msg=box.value.trim(),at=new Date(time.value);
-    st.textContent="";
-    if(!pick.value&&!changing){st.textContent="Add a chat first.";return;}
-    if(!msg){st.textContent="Write the message you want to send.";return box.focus();}
-    if(isNaN(at)||at<=new Date()){st.textContent="Pick a time in the future.";return time.focus();}
-    if(!changing&&saved.scheduled.length>=200){st.textContent="You have 200 follow-ups. Finish some first.";return;}
-    if(!saveFollowup({id:changing,chat:pick.value,name:pick.selectedOptions[0].textContent,msg,at:at.toISOString(),label:$("#wt-wa-label",pTools).value}))return;
-    editFollowup(null);paintFollowups();
-    toast("Follow-up set for "+when(at));
-  });
   $("#wa-link-form",pTools).addEventListener("input",()=>{
     const typed=$("#wa-link-number",pTools).value.trim(); /* 0300 1234567 becomes the full number; one with a plus stays as typed. */
     saved.link={number:/^0[1-9]/.test(typed)?inboxApi()?.readNumber?.(typed).text||typed:typed,text:$("#wa-link-text",pTools).value.trim()};
@@ -701,6 +667,7 @@ function whatsappExtra(){
   };
   $("#wa-numbers",pTools).addEventListener("pointermove",tip);
   $("#wa-numbers",pTools).addEventListener("pointerleave",tip);
+  window.addEventListener("resize",()=>{if(here&&picked==="numbers"&&!pTools.hidden)paintNumbers();});
   pTools.addEventListener("click",e=>{
     const b=e.target.closest("button");if(!b)return;
     if(b.dataset.waPick){pickTool(b.dataset.waPick);repaint();if(getComputedStyle($(".wa-tool-back",pTools)).display!=="none")$("#wa-tool-"+picked,pTools).focus({preventScroll:true});return;}
@@ -714,9 +681,8 @@ function whatsappExtra(){
       return inboxApi()?.openFor?.({name:it.name,phone:c?.phone||"",contactId:it.contactId||"",draft:it.msg});
     }
     if(b.dataset.waDelSched)return doneFollowup(b.dataset.waDelSched,true);
-    if(b.dataset.waEditSched){const it=item(b.dataset.waEditSched);return it?editFollowup(it):paintFollowups();}
-    if(b.id==="wa-fu-new"){editFollowup(null,true);return;}
-    if(b.id==="wa-fu-cancel"){editFollowup(null);return paintFollowups();}
+    if(b.dataset.waEditSched){const it=item(b.dataset.waEditSched);return it?inboxApi()?.remind?.(it):paintFollowups();}
+    if(b.id==="wa-fu-new")return inboxApi()?.remind?.();
     if(b.id==="wa-bc-agree")return chooseAgreed();
     if(b.id==="wa-qr-save")return saveQr();
     if(b.dataset.waDays){days=Number(b.dataset.waDays);return paintNumbers();}
@@ -768,7 +734,7 @@ function whatsappExtra(){
   setTab(first);
 }
 
-/* My team: the workspaces, one for each brand or client (workspaces.js), and the account groups inside the open one.
+/* My team, Account groups: accounts of the open workspace that belong together. Workspaces have their own window (workspaces.js).
    The groups were called brands before. The group in use decides which account Compose opens with. */
 const BRANDS_KEY="sm-brands";
 const accountId=p=>basePlatform(p.name)+"|"+p.user;
@@ -795,20 +761,15 @@ function teamExtra(){
   const keep=()=>{if(store.set(BRANDS_KEY,brands))return true;brands=readBrands();toast("Browser storage is full or blocked. Nothing was saved.");return false;};
   const label=id=>{const p=PLATFORMS.find(x=>accountId(x)===id);return p?basePlatform(p.name)+" "+p.user:"";};
   const paint=()=>{
-    const W=window.OmniWorkspaces,spaces=W?.list().filter(w=>!w.archived)||[];
-    wrap.innerHTML=`<div class="tm-spaces">${spaces.map(w=>{const i=W.inside(w.id),facts=plural(i.posts,"post","posts")+", "+plural(i.contacts,"contact","contacts");
-        return `<button type="button" class="tm-space"${w.open?' aria-current="true"':""} data-ws-go="${esc(w.id)}">${W.tile(w.id)}<span class="v-row-main"><span class="v-title">${esc(w.name)}</span><span class="v-meta">${facts}</span>${w.open?'<span class="v-status posted">Open now</span>':i.due?`<span class="v-status draft">${i.due} due</span>`:""}</span></button>`;}).join("")}
-        <button type="button" class="tm-space tm-space-new" id="tm-ws-new"><span class="tm-plus" aria-hidden="true"></span><span class="v-row-main"><span class="v-title">New workspace</span><span class="v-meta">For one more brand or client</span></span></button></div>
-      <div class="row tm-under"><button type="button" class="ghost" data-ws-act="manage">Manage workspaces</button>${brands.length?"":'<button type="button" class="ghost v-quiet" id="wt-group-new">New account group</button>'}</div>
-      ${brands.length?`<h3 class="tm-h">Account groups<button type="button" class="tm-link" id="wt-group-new">New group</button></h3>
-      <p class="hintline">For several accounts inside this workspace. The group in use picks the account when you write a post.</p>
-      <div class="v-rows">${brands.map(b=>{
+    wrap.innerHTML=`<p class="hintline">Accounts that belong together. The group in use picks the account when you write a post.</p>
+      <div class="row tm-under"><button type="button" class="ghost" id="wt-group-new">New account group</button></div>
+      ${brands.length?`      <div class="v-rows">${brands.map(b=>{
         const names=b.accounts.map(label).filter(Boolean),open=editing===b.id;
         return `<div class="v-row" data-brand="${esc(b.id)}"><div class="v-row-main"><span class="v-title">${esc(b.name)}</span>
         ${open?`<fieldset class="tm-pick"><legend class="sr-only">Accounts in this group</legend>${PLATFORMS.map(p=>`<label><input type="checkbox" value="${esc(accountId(p))}"${b.accounts.includes(accountId(p))?" checked":""}>${platChip(p.name)}<span><b>${esc(p.user||basePlatform(p.name))}</b><small>${esc(basePlatform(p.name))}</small></span></label>`).join("")||"<p>Add an account in Accounts first.</p>"}</fieldset>
         <div class="row"><button type="button" class="btn" data-brand-act="save">Save accounts</button><button type="button" class="ghost" data-brand-act="cancel">Cancel</button></div></div>`
         :`<span class="v-meta">${names.length?esc(names.join(", ")):b.note?esc(b.note)+". Choose the matching accounts.":"No accounts chosen yet"}</span></div>
-        ${b.active?'<span class="v-status posted">In use</span>':""}<div class="acts">${b.active?'<button type="button" class="ghost" data-brand-act="stop">Stop using</button>':names.length?'<button type="button" class="ghost" data-brand-act="use">Use this group</button>':'<button type="button" class="ghost" data-brand-act="edit">Choose accounts</button>'}<span class="tm-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(b.name)}" title="More actions" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button><div class="more-menu" role="menu" hidden>${names.length?'<button type="button" role="menuitem" data-brand-act="edit">Choose accounts</button>':""}<button type="button" role="menuitem" data-brand-act="split">Make it a workspace</button><button type="button" role="menuitem" class="danger" data-brand-act="remove">Remove</button></div></span></div>`}</div>`;}).join("")}</div>`:""}`;
+        ${b.active?'<span class="v-status posted">In use</span>':""}<div class="acts">${b.active?'<button type="button" class="ghost" data-brand-act="stop">Stop using</button>':names.length?'<button type="button" class="ghost" data-brand-act="use">Use this group</button>':'<button type="button" class="ghost" data-brand-act="edit">Choose accounts</button>'}<span class="tm-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(b.name)}" title="More actions" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button><div class="more-menu" role="menu" hidden>${names.length?'<button type="button" role="menuitem" data-brand-act="edit">Choose accounts</button>':""}<button type="button" role="menuitem" data-brand-act="rename">Rename</button><button type="button" role="menuitem" data-brand-act="split">Make it a workspace</button><button type="button" role="menuitem" class="danger" data-brand-act="remove">Remove</button></div></span></div>`}</div>`;}).join("")}</div>`:""}`;
   };
   // Compose remembers one account per platform. Using a brand sets that memory to the brand's accounts.
   const use=b=>{
@@ -820,23 +781,26 @@ function teamExtra(){
   };
   paint();
   ($("#tm-spaces",sec)||sec).appendChild(wrap);
+  const askName=async(was,okLabel)=>{
+    const name=((await askDialog("Name of the account group",true,was?was.name:"","",{okLabel}))||"").replace(/\s+/g," ").trim().slice(0,60);
+    if(!name||was&&name===was.name)return "";
+    if(brands.some(b=>b.id!==was?.id&&b.name.toLowerCase()===name.toLowerCase())){toast("You already have a group with this name");return "";}
+    return name;
+  };
   const newGroup=async()=>{
-    const name=((await askPrompt("Name of the account group"))||"").replace(/\s+/g," ").trim().slice(0,60);
+    const name=await askName(null,"Create group");
     if(!name)return;
-    if(brands.some(b=>b.name.toLowerCase()===name.toLowerCase()))return toast("You already have a group with this name");
     if(brands.length>=50)return toast("You have 50 groups. Remove one first.");
     const b={id:"br_"+Date.now(),name,active:false,note:"",accounts:[]};
     brands.push(b);if(!keep())return;
     editing=b.id;paint();$(`[data-brand="${b.id}"] input`,wrap)?.focus();
   };
-  window.addEventListener("omni-workspaces-changed",()=>{if(!wrap.contains(document.activeElement)||!editing)paint();});
   // an import, or an account with a new handle, changed the saved groups
   window.addEventListener("omni-team-spaces",()=>{if(!editing){brands=readBrands();paint();}});
   // the same when they changed on another device or in another tab, so an open page never saves an old list
   window.addEventListener("storage",e=>{if(e.key!==BRANDS_KEY)return;brands=readBrands();if(!wrap.contains(document.activeElement)||!editing)paint();});
-  wrap.addEventListener("click",e=>{
+  wrap.addEventListener("click",async e=>{
     if(e.target.closest("#wt-group-new"))return void newGroup();
-    if(e.target.closest("#tm-ws-new"))return void window.OmniWorkspaces?.openNew({});
     const btn=e.target.closest("[data-brand-act]");if(!btn)return;closeMoreMenus();
     const id=btn.closest("[data-brand]").dataset.brand,b=brands.find(x=>x.id===id),act=btn.dataset.brandAct;if(!b)return;
     if(act==="split")return window.OmniWorkspaces?.openNew({name:b.name,accounts:PLATFORMS.filter(p=>b.accounts.includes(accountId(p))).map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"}))});
@@ -848,6 +812,10 @@ function teamExtra(){
     }
     if(act==="use"){if(!use(b))return;toast("Compose now opens with "+b.name+" accounts");}
     if(act==="stop"){b.active=false;if(!keep())return;}
+    if(act==="rename"){
+      const name=await askName(b,"Rename"),x=brands.find(x=>x.id===id);if(!name||!x)return;
+      x.name=name;if(!keep())return;toast("Renamed to "+name);
+    }
     if(act==="remove"){
       const at=brands.indexOf(b);brands.splice(at,1);if(!keep())return;
       toast(b.name+" removed",()=>{brands.splice(at,0,b);if(keep())paint();});

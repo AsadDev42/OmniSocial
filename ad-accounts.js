@@ -180,7 +180,7 @@
   }
   const single = (text, action = "") => `<div class="adacc-row is-single${action ? " is-wide" : ""}"><span class="adacc-ico adacc-icons" aria-hidden="true">${typeof platIcon === "function" ? IDS.map(p => platIcon(PLACES[p].icon)).join("") : ""}</span><div class="adacc-main"><p><span>${safe(text)}</span></p></div>${action ? `<div class="adacc-acts acts">${action}</div>` : ""}</div>`;
   function bodyHTML(first) {
-    if (!server()) return single("Sign in to your server first. It keeps the logins of your ad accounts safe.", button("signin", "", "Sign in", first ? "main" : ""));
+    if (!server()) return single("Sign in to your server first. It keeps the logins of your ad accounts safe.", button("signin", "", "Sign in"));
     if (trouble === "old") return single("Your server is older than this app. Update it to connect ad accounts.", button("reload", "", "Check again"));
     if (!data) return trouble ? single("Your server did not answer.", button("reload", "", "Try again")) : single("Loading your ad accounts.");
     const known = IDS.map(id => data.platforms.find(p => p.id === id)).filter(Boolean), main = first && !data.logins.length ? known.find(p => p.ready)?.id : "";

@@ -2,6 +2,19 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 27 — GSD v120 Phone menus and the first audit fixes
+
+- **How it was found**: 30 audits, then a second round that tried to disprove each finding. 529 findings, 505 real, 24 dropped. This version holds more than half of the fixes: 263 seen working, 16 changed but not seen on the page. The rest is not done yet.
+- **Phone menus**: every three-dot menu, filter and small menu opens as a sheet at the bottom, on top of everything, full width. A tap outside, Escape or the X closes it, and that tap no longer presses a button below.
+- **Writing on a phone**: the bar with "Add to queue" no longer lies over the text and the three dots while the keyboard is open. The tools stand in one row.
+- **Workspaces**: a clear "Switch workspace" sheet from the top bar and from More.
+- **No demo or sample labels**: the banner, the badges and the wording are gone from every page. The starter workspace is one invented studio. Private account names are gone from the code.
+- **Queue, Calendar, Today**: 45 findings fixed. A post menu says which post it belongs to, the numbers on Today open their list.
+- **Outreach, Contacts, Sites, Messages, Comments**: 91 findings fixed, among them mark as sent with undo, load new messages, export and notes.
+- **WhatsApp, Analytics, Competitors, My team**: 59 findings fixed, among them clear words in place of developer terms, one reminder form, invites that can be accepted, and dates that can be picked.
+- **Still open in this version**: Write a post, Accounts and Sign in, the second half of Settings, and part of the shared styles.
+- **Not tested**: a real phone, and real posts, messages, comments, emails, WhatsApp and live numbers.
+
 ## Dec 25 — GSD v119 Website section by section, sign-in pages
 
 - **Every section of all 14 website pages** was looked at and compared with work on Pinterest, Dribbble, Behance and Awwwards. Sections that looked like a template are drawn again: Features, Platforms, Pricing, Compare, Publishing, MCP, Roadmap, FAQ, Changelog and the four tools pages. Ideas were taken, no design was copied.

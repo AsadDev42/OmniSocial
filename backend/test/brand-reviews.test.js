@@ -199,7 +199,7 @@ test('sample brand and reviews come and go without touching what the user made',
 
 test('a copy of a workspace takes the brand only after a yes', () => {
   const code = read('workspaces.js');
-  assert.match(code, /id="ws-n-brand"><span>Copy the brand too/);
+  assert.match(code, /id="ws-n-brand"><span>Brand<\/span>/);
   assert.doesNotMatch(code, /id="ws-n-brand" checked/);
   assert.match(code, /if \(o\.brand\) \{/);
 });

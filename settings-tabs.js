@@ -27,7 +27,7 @@
     { id: "connections", label: "Connections", desc: "Accounts, WhatsApp, AI apps", icon: '<path d="M9 15 15 9"/><path d="M11 6l2-2a4 4 0 0 1 6 6l-2 2M13 18l-2 2a4 4 0 0 1-6-6l2-2"/>' },
     { id: "login", label: "Server login", desc: "Optional, for online teams", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
     { id: "backup", group: "App", label: "Backup", desc: "Save your work or bring it back", icon: '<path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-    { id: "data", label: "Privacy and data", desc: "What is saved, sample data, clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
+    { id: "data", label: "Privacy and data", desc: "What is saved and clearing it", icon: '<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/>' },
     { id: "plan", label: "Plan", desc: "What you have today", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>' },
     { id: "help", label: "Help and version", desc: "Guides, contact, installing the app, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
   ];
@@ -586,7 +586,7 @@
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
     <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
-    ${row("Tone", '<input id="st-tone" maxlength="200" placeholder="Helpful, direct, plain English">', "", "st-tone", "voice style")}
+    ${row("Tone", go("brand", "Open Brand"), "Set in Brand", "", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
     ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
     <h3>What a reply may use</h3>
@@ -624,7 +624,7 @@
     $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
     $("#st-ollama").hidden = c.provider !== "ollama";
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
-    $("#st-tone").value = aiConf().tone || ""; $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
+    $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
     paintFaqs();
   };
   panels.ai.addEventListener("change", e => {
@@ -637,7 +637,7 @@
     }
   });
   autosave($("#st-llm-model"), v => { $("#st-pull").textContent = "ollama pull " + (v.trim() || AI_MODEL); return setAi({ llm: { ...llm(), ollamaModel: v.trim() || AI_MODEL } }); });
-  autosave($("#st-tone"), v => setAi({ tone: v.trim() }));
+
   $("#st-pull-copy").addEventListener("click", () => copyText($("#st-pull").textContent, "Command copied. Paste it into your terminal"));
   $("#st-llm-test").addEventListener("click", async e => {
     const out = $("#st-llm-out"), btn = e.currentTarget, { ollamaModel: model } = llm(), base = localBase(llm().ollamaUrl), say = html => { out.innerHTML = html; };
@@ -697,8 +697,8 @@
 
   /* ---------- workspace ---------- */
   const WS = window.OmniWorkspaces;
-  const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", words = "" } = {}) => row(label, area
-    ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}">`, hint, id, words);
+  const textRow = (label, id, pref, hint, { area = false, max = 200, hold = "", def = "", words = "" } = {}) => row(label, area
+    ? `<textarea id="${id}" data-pref="${pref}" rows="3" maxlength="${max}" placeholder="${esc(hold)}"></textarea>` : `<input id="${id}" data-pref="${pref}" maxlength="${max}" autocomplete="off" placeholder="${esc(hold)}"${def ? ` data-def="${esc(def)}"` : ""}>`, hint, id, words);
   panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Each workspace has its own, one for every brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
@@ -774,7 +774,7 @@
   const STAGE_WORDS = { lead: "Lead", qualified: "Qualified", proposal: "Proposal", customer: "Customer" }, stageShown = { ...STAGE_WORDS };
   const channels = () => [...document.querySelectorAll("#crm-channel option")].map(o => [o.value, o.textContent]);
   panels.contacts.insertAdjacentHTML("beforeend", `<h3>Stage names</h3><p class="hintline">The names on the board, in chats and in funnels. Nobody moves when you change a name.</p>
-    ${Object.entries(STAGE_WORDS).map(([id, word], i) => textRow("Stage " + (i + 1), "st-stage-" + id, "crm.stages." + id, "", { max: 24, hold: word, words: "pipeline deal " + word })).join("")}
+    ${Object.entries(STAGE_WORDS).map(([id, word], i) => textRow("Stage " + (i + 1), "st-stage-" + id, "crm.stages." + id, "", { max: 24, hold: word, def: word, words: "pipeline deal " + word })).join("")}
     <h3>New contacts</h3>${row("Primary channel", choose("st-channel", "crm.channel", channels(), channels()[0]?.[0] || ""), "", "st-channel", "source instagram whatsapp")}`);
   function paintStages() {
     for (const id in STAGE_WORDS) {
@@ -940,9 +940,9 @@
   const card = (name, price, per, note, items, action, cls = "") => `<article class="plan-app ${cls}"><h3>${name}</h3><div class="plan-app-price${per ? "" : " contact"}">${price}${per ? "<span>/month</span>" : ""}</div>${note ? `<p class="meta-text">${note}</p>` : ""}<ul>${items.map(x => `<li>${x}</li>`).join("")}</ul>${action}</article>`;
   panels.plan.insertAdjacentHTML("beforeend", `<div class="st-now"><b>You are on Free</b><p>Everything in OmniSocial works without paying today. Paid plans are not on sale yet.</p></div>
     <h3>Planned prices</h3><div class="plans-app">
-    ${card("Free", "$0", true, "", ["3 accounts, 30 posts a month", "Queue, calendar, basic analytics", "No team seats"], '<span class="plan-app-here">Your plan</span>', "current")}
-    ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Ask about Starter</a>`)}
-    ${card("Pro", "$39", true, "$32/month billed yearly", ["25 accounts, unlimited posts", "Competitors, listening, MCP", "Unlimited team seats"], `<a class="btn" href="${mail("OmniSocial Pro plan", "Please tell me when the Pro plan opens.")}">Ask about Pro</a>`)}
+    ${card("Free", "$0", true, "", ["Everything works today", "No payment needed"], '<span class="plan-app-here">Your plan</span>', "current")}
+    ${card("Starter", "$15", true, "$12/month billed yearly", ["10 accounts, 300 posts a month", "Inbox, live analytics, AI assistant", "2 team seats"], `<a class="btn" href="${mail("OmniSocial Starter plan", "Please tell me when the Starter plan opens.")}">Email us about Starter</a>`)}
+    ${card("Pro", "$39", true, "$32/month billed yearly", ["25 accounts, unlimited posts", "Competitors, listening, MCP", "Unlimited team seats"], `<a class="btn" href="${mail("OmniSocial Pro plan", "Please tell me when the Pro plan opens.")}">Email us about Pro</a>`)}
     ${card("Enterprise", "Contact us", false, "", ["Custom accounts and seats", "Dedicated support and SLA", "Security review"], `<a class="ghost" href="${mail("OmniSocial Enterprise")}">Contact sales</a>`)}</div>
     <p class="hintline">WhatsApp add-on, planned: $19/month per number. The buttons only open an email. Nothing is charged. <a href="website/index.html#pricing">Compare plans on the website</a>.</p>`);
 
@@ -1004,8 +1004,8 @@
 
   /* ---------- text boxes with data-pref, and Reset at the end of a page ---------- */
   $$("input[data-pref]:not([type=checkbox]),textarea[data-pref]", shell).forEach(el => {
-    autosave(el, v => put(el.dataset.pref, v.trim() || undefined));
-    el.addEventListener("change", () => { after(el.dataset.pref); paint(current); });
+    autosave(el, v => put(el.dataset.pref, v.trim() === el.dataset.def ? undefined : v.trim() || undefined));
+    el.addEventListener("change", () => { if (!el.value.trim() && el.dataset.def) el.value = el.dataset.def; after(el.dataset.pref); paint(current); });
   });
   for (const id in RESET) panels[id].insertAdjacentHTML("beforeend", `<button type="button" class="ghost v-quiet st-reset" data-reset="${id}" hidden>Reset this page</button>`);
 

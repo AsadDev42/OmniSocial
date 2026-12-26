@@ -71,6 +71,9 @@
     if (plain) return inVoice([plain], b);
     return inVoice([say(!brief && "Thanks for your message.", noted, "Could you tell me a little more about it? Then I can give you an exact answer.")], b);
   }
+  /* "Thanks, please send the other one too" asks for something, so it does not get the closing words. */
+  const ASKS = "please|plz|pls|send|share|change|add|can you|could you|will you";
+  const intentOf = text => INTENTS.find(i => says(text, i.words) && !(i.id === "thanks" && (/\?/.test(text) || says(text, ASKS))));
   /* A saved reply whose own words are in the message: two real words at least, the best one first. */
   const COMMON = new Set("about,also,been,could,from,have,hello,here,just,like,more,much,need,please,some,tell,thank,thanks,that,them,then,there,they,this,want,what,when,which,will,with,would,your,message,know,name".split(","));
   const bigWords = t => new Set(clean(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3 && !COMMON.has(w)).map(w => w.replace(/s$/, "")));
@@ -116,7 +119,7 @@
       .find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))))
       || closest((Array.isArray(savedReplies) ? savedReplies : []).filter(r => r && clean(r.body) && clean(r.body).length <= PUBLIC_MAX && !STATUS_REPLY.test(r.title || "")), text);
     if (saved) return { text: saved.body.trim(), from: "your saved reply “" + clean(saved.title) + "”" };
-    const intent = INTENTS.find(i => says(text, i.words));
+    const intent = intentOf(text);
     if (intent) return { text: greet(name, inVoice([PUBLIC[intent.id]])), from: "" };
     if (/\?/.test(text)) return { text: greet(name, "Good question. Please send us a message and we will go through it with you."), from: "" };
     return { text: greet(name, says(text, PRAISE) ? "Thank you, glad you like it." : "Thank you for your comment."), from: "" };
@@ -130,7 +133,7 @@
     if (clean(answer?.text)) return { text: greet(name, String(answer.text).trim()), from: answerFrom(answer) };
     const byTitle = saved.find(r => clean(r.title).split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && says(text, escRe(w))));
     if (byTitle) return { text: greet(name, byTitle.body.trim()), from: "your saved reply “" + clean(byTitle.title) + "”" };
-    const intent = INTENTS.find(i => says(text, i.words));
+    const intent = intentOf(text);
     const own = intent?.saved && saved.find(r => intent.saved.test(r.title || ""));
     if (own) return { text: greet(name, own.body.trim()), from: "your saved reply “" + clean(own.title) + "”" };
     const near = closest(saved, text);

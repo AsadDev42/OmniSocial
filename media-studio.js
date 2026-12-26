@@ -3617,7 +3617,7 @@
     const sampleCandidateFrames = async () => {
       const dur = videoEl.duration || scrubberDuration;
       if (!dur || dur <= 0 || scrubberBusy) {
-        notify("Wait for video metadata to load before sampling frames.");
+        notify("Wait for video metadata to load before picking frames.");
         return;
       }
       scrubberBusy = true;
@@ -3630,9 +3630,9 @@
           const cap = await drawCurrentToBlob(tempCanvas);
           scrubberCandidates.push({ time: cap.time, dataUrl: cap.dataUrl, blob: cap.blob });
         }
-        scrubberStatus = "Sampled 3 candidate frames (15%, 50%, 85%). Click any frame to select it.";
+        scrubberStatus = "3 frames are ready. Choose one.";
       } catch (err) {
-        scrubberStatus = err?.message || "Could not sample candidate frames.";
+        scrubberStatus = err?.message || "Could not read the frames.";
       } finally {
         scrubberBusy = false;
         renderStudio();
@@ -3646,7 +3646,7 @@
       button("+0.1s", "ghost small", () => nudge(0.1)),
       button("+1s", "ghost small", () => nudge(1)),
       button("Capture frame", "btn", () => void captureCurrentFrame()),
-      button("Sample 3 frames", "ghost small", () => void sampleCandidateFrames(), { disabled: scrubberBusy })
+      button("Show 3 frames", "ghost small", () => void sampleCandidateFrames(), { disabled: scrubberBusy })
     );
 
     playerCard.append(videoEl, metaRow, rangeField, nudgeRow);

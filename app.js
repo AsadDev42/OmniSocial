@@ -1,34 +1,13 @@
-const PLATFORMS=[
- {name:"Instagram — Asad",user:"@asadf_creations",url:"https://www.instagram.com/asadf_creations/",color:"#e1306c"},
- {name:"Instagram — Pixel2Tech",user:"@pixel_2tech",url:"https://www.instagram.com/pixel_2tech/",color:"#e1306c"},
- {name:"Instagram — Candy",user:"@candybra.store",url:"https://www.instagram.com/candybra.store/",color:"#e1306c"},
- {name:"Instagram — Iconic",user:"@icon.1q",url:"https://www.instagram.com/icon.1q/",color:"#e1306c"},
- {name:"LinkedIn Profile",user:"Asad Farooq",url:"https://www.linkedin.com/",color:"#0a66c2"},
- {name:"Facebook Page",user:"Candy Page",url:"https://www.facebook.com/",color:"#1877f2"},
- {name:"YouTube",user:"Channel",url:"https://www.youtube.com/",color:"#ff0000"},
- {name:"TikTok",user:"Account",url:"https://www.tiktok.com/",color:"#69c9d0"},
- {name:"X (Twitter)",user:"Account",url:"https://x.com/",color:"#e7e9ea"},
- {name:"Threads",user:"Account",url:"https://www.threads.net/",color:"#aaaaaa"},
- {name:"Facebook Group",user:"Group to add",url:"https://www.facebook.com/groups/",color:"#1877f2"},
- {name:"LinkedIn Page",user:"Pixel2Tech page",url:"https://www.linkedin.com/",color:"#0a66c2"},
- {name:"Pinterest",user:"Account to add",url:"https://www.pinterest.com/",color:"#e60023"},
- {name:"Snapchat",user:"Account to add",url:"https://www.snapchat.com/",color:"#f7e600"},
- {name:"WhatsApp Business",user:"Pixel2Tech",url:"https://business.whatsapp.com/",color:"#25d366"},
- {name:"Telegram Channel",user:"Channel to add",url:"https://telegram.org/",color:"#229ed9"},
- {name:"Discord",user:"Server to add",url:"https://discord.com/",color:"#5865f2"},
- {name:"Reddit",user:"Account to add",url:"https://www.reddit.com/",color:"#ff4500"},
- {name:"Google Business Profile",user:"Pixel2Tech",url:"https://business.google.com/",color:"#4285f4"},
- {name:"Bluesky",user:"Account to add",url:"https://bsky.app/",color:"#0085ff"},
- {name:"Mastodon",user:"Account to add",url:"https://mastodon.social/",color:"#6364ff"},
- {name:"Tumblr",user:"Blog to add",url:"https://www.tumblr.com/",color:"#36465d"}];
+/* The accounts of this workspace. They come from what the person saved, never from the code. */
+const PLATFORMS=[];
 const PLATFORM_DEFS=[
  {
   "name": "Instagram",
   "limit": 2200,
   "best": "19:30",
   "bestLabel": "7–9 PM",
-  "who": "@pixel_2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#e1306c",
   "hint": "Reels, posts and DMs",
   "mcp": "OmniSocial native connection"
@@ -38,10 +17,10 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "14:00",
   "bestLabel": "1–3 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#1877f2",
-  "hint": "Candy Page or Pixel2Tech page",
+  "hint": "",
   "mcp": "OmniSocial native connection"
  },
  {
@@ -49,8 +28,8 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "19:00",
   "bestLabel": "7–9 PM",
-  "who": "Group name",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#1877f2",
   "hint": "Group admin access needed",
   "mcp": "OmniSocial native connection"
@@ -60,8 +39,8 @@ const PLATFORM_DEFS=[
   "limit": 3000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "Asad Farooq",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#0a66c2",
   "hint": "Your personal profile",
   "mcp": "OmniSocial native connection"
@@ -71,8 +50,8 @@ const PLATFORM_DEFS=[
   "limit": 3000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#0a66c2",
   "hint": "Company page, separate from profile",
   "mcp": "OmniSocial native connection"
@@ -82,8 +61,8 @@ const PLATFORM_DEFS=[
   "limit": 5000,
   "best": "18:30",
   "bestLabel": "6–8 PM",
-  "who": "@Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#ff0000",
   "hint": "Your channel",
   "mcp": "OmniSocial native connection"
@@ -93,8 +72,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#69c9d0",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -104,8 +83,8 @@ const PLATFORM_DEFS=[
   "limit": 280,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@asadfarooq",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#e7e9ea",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -115,8 +94,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "09:00",
   "bestLabel": "8–10 AM",
-  "who": "@asadf_creations",
-  "handle": "Asad Farooq",
+  "who": "",
+  "handle": "",
   "color": "#aaaaaa",
   "hint": "Your account",
   "mcp": "OmniSocial native connection"
@@ -126,8 +105,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "21:00",
   "bestLabel": "8–11 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#e60023",
   "hint": "Business account + board",
   "mcp": "OmniSocial native connection"
@@ -137,8 +116,8 @@ const PLATFORM_DEFS=[
   "limit": 250,
   "best": "19:00",
   "bestLabel": "7–10 PM",
-  "who": "pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#f7e600",
   "hint": "Public profile",
   "mcp": "OmniSocial native connection"
@@ -148,8 +127,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "11:00",
   "bestLabel": "10 AM–12 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#25d366",
   "hint": "Messages and templates, opt-in first",
   "mcp": "OmniSocial native connection"
@@ -159,8 +138,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#229ed9",
   "hint": "Bot token + channel ID",
   "mcp": "OmniSocial native connection"
@@ -170,8 +149,8 @@ const PLATFORM_DEFS=[
   "limit": 2000,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#5865f2",
   "hint": "Add bot, pick a channel",
   "mcp": "OmniSocial native connection"
@@ -181,8 +160,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "21:00",
   "bestLabel": "8–11 PM",
-  "who": "u/pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#ff4500",
   "hint": "Check subreddit rules first",
   "mcp": "OmniSocial native connection"
@@ -192,8 +171,8 @@ const PLATFORM_DEFS=[
   "limit": 1500,
   "best": "10:00",
   "bestLabel": "9–11 AM",
-  "who": "Pixel2Tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#4285f4",
   "hint": "Business location needed",
   "mcp": "OmniSocial native connection"
@@ -203,8 +182,8 @@ const PLATFORM_DEFS=[
   "limit": 300,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@pixel2tech.bsky.social",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#0085ff",
   "hint": "Handle + app password",
   "mcp": "OmniSocial native connection"
@@ -214,8 +193,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "13:00",
   "bestLabel": "12–2 PM",
-  "who": "@pixel2tech@mastodon.social",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#6364ff",
   "hint": "Limit depends on instance",
   "mcp": "OmniSocial native connection"
@@ -225,8 +204,8 @@ const PLATFORM_DEFS=[
   "limit": 4096,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "pixel2tech",
-  "handle": "Pixel2Tech",
+  "who": "",
+  "handle": "",
   "color": "#36465d",
   "hint": "Your blog",
   "mcp": "OmniSocial native connection"
@@ -236,8 +215,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "10:00",
   "bestLabel": "9–11 AM",
-  "who": "blog.example.com",
-  "handle": "WordPress",
+  "who": "",
+  "handle": "",
   "color": "#21759b",
   "hint": "Connect directly at $0/mo via WordPress REST API v2 and Application Passwords.",
   "mcp": "Direct API ($0)"
@@ -247,8 +226,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "14:00",
   "bestLabel": "Tue–Thu, 1–4 PM",
-  "who": "@pixel2tech",
-  "handle": "Dev.to",
+  "who": "",
+  "handle": "",
   "color": "#0a0a0a",
   "hint": "Connect directly at $0/mo with a free Forem / Dev.to API key.",
   "mcp": "Direct API ($0)"
@@ -258,8 +237,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "14:00",
   "bestLabel": "Tue–Thu, 1–4 PM",
-  "who": "pixel2tech.hashnode.dev",
-  "handle": "Hashnode",
+  "who": "",
+  "handle": "",
   "color": "#2962ff",
   "hint": "Publish manually, or connect via GraphQL with Hashnode Pro on your publication, a personal access token and the publication ID.",
   "mcp": "Direct API (Pro required)"
@@ -269,8 +248,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "09:30",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "newsletter",
-  "handle": "Listmonk",
+  "who": "",
+  "handle": "",
   "color": "#0055d4",
   "hint": "Connect directly at $0/mo to your self-hosted Listmonk instance (creates campaign drafts safely).",
   "mcp": "Direct API ($0)"
@@ -280,8 +259,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "10:00",
   "bestLabel": "Mon–Fri, 9–11 AM",
-  "who": "team-updates",
-  "handle": "Slack",
+  "who": "",
+  "handle": "",
   "color": "#4a154b",
   "hint": "Connect directly at $0/mo using a Slack Incoming Webhook URL.",
   "mcp": "Direct API ($0)"
@@ -291,8 +270,8 @@ const PLATFORM_DEFS=[
   "limit": 50000,
   "best": "18:00",
   "bestLabel": "5–9 PM",
-  "who": "@pixel2tech@lemmy.world",
-  "handle": "Lemmy",
+  "who": "",
+  "handle": "",
   "color": "#00bc8c",
   "hint": "Connect directly at $0/mo via Lemmy Federated API v3 with your instance URL and JWT.",
   "mcp": "Direct API ($0)"
@@ -302,8 +281,8 @@ const PLATFORM_DEFS=[
   "limit": 70000,
   "best": "10:00",
   "bestLabel": "Tue–Thu, 9–11 AM",
-  "who": "@pixel2tech",
-  "handle": "Medium",
+  "who": "",
+  "handle": "",
   "color": "#12100e",
   "hint": "Medium discontinued self-serve integration tokens for new accounts. Plan in Markdown and publish manually or via RSS import.",
   "mcp": "Manual only"
@@ -313,8 +292,8 @@ const PLATFORM_DEFS=[
   "limit": 100000,
   "best": "14:00",
   "bestLabel": "12–4 PM",
-  "who": "npub1...",
-  "handle": "Nostr",
+  "who": "",
+  "handle": "",
   "color": "#8e30eb",
   "hint": "Connect directly at $0/mo via NIP-01 Nostr relays with an encrypted nsec private key.",
   "mcp": "Direct API ($0)"
@@ -324,8 +303,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "19:30",
   "bestLabel": "7–9 PM",
-  "who": "@pixel_2tech",
-  "handle": "Instagram Standalone",
+  "who": "",
+  "handle": "",
   "color": "#c13584",
   "hint": "Direct Instagram Login OAuth2 without a Facebook Page.",
   "mcp": "Native OAuth2"
@@ -335,8 +314,8 @@ const PLATFORM_DEFS=[
   "limit": 2200,
   "best": "20:00",
   "bestLabel": "7–10 PM",
-  "who": "@pixel2tech",
-  "handle": "TikTok Business",
+  "who": "",
+  "handle": "",
   "color": "#fe2c55",
   "hint": "TikTok Business API v1.3 with music search, audio mix, and location POI.",
   "mcp": "Native OAuth2"
@@ -346,8 +325,8 @@ const PLATFORM_DEFS=[
   "limit": 800,
   "best": "15:00",
   "bestLabel": "2–5 PM",
-  "who": "@pixel2tech",
-  "handle": "Farcaster",
+  "who": "",
+  "handle": "",
   "color": "#8a63d2",
   "hint": "Decentralized Farcaster casts and channels via Neynar signer.",
   "mcp": "Web3 Signer"
@@ -357,8 +336,8 @@ const PLATFORM_DEFS=[
   "limit": 40000,
   "best": "11:00",
   "bestLabel": "Tue–Thu, 10 AM–1 PM",
-  "who": "pixel2tech",
-  "handle": "Dribbble",
+  "who": "",
+  "handle": "",
   "color": "#ea4c89",
   "hint": "Design shots (400×300 or 800×600 image required) via Dribbble OAuth2.",
   "mcp": "Native OAuth2"
@@ -368,8 +347,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "20:00",
   "bestLabel": "7–11 PM",
-  "who": "pixel2tech",
-  "handle": "Twitch",
+  "who": "",
+  "handle": "",
   "color": "#9146ff",
   "hint": "Live chat messages and colored announcements via Twitch Helix OAuth2.",
   "mcp": "Native OAuth2"
@@ -379,8 +358,8 @@ const PLATFORM_DEFS=[
   "limit": 500,
   "best": "20:00",
   "bestLabel": "7–11 PM",
-  "who": "pixel2tech",
-  "handle": "Kick",
+  "who": "",
+  "handle": "",
   "color": "#53fc18",
   "hint": "Live-stream chat updates via Kick OAuth2 PKCE.",
   "mcp": "Native OAuth2"
@@ -390,8 +369,8 @@ const PLATFORM_DEFS=[
   "limit": 50000,
   "best": "14:00",
   "bestLabel": "1–4 PM",
-  "who": "pixel2tech",
-  "handle": "Whop",
+  "who": "",
+  "handle": "",
   "color": "#fa4616",
   "hint": "Community forum posts and Markdown threads via Whop OAuth2.",
   "mcp": "Native OAuth2"
@@ -401,8 +380,8 @@ const PLATFORM_DEFS=[
   "limit": 2048,
   "best": "19:00",
   "bestLabel": "6–9 PM",
-  "who": "pixel2tech",
-  "handle": "VK",
+  "who": "",
+  "handle": "",
   "color": "#0077ff",
   "hint": "Wall posts, photos, and comment threads via VK ID OAuth2 PKCE.",
   "mcp": "Native OAuth2"
@@ -412,8 +391,8 @@ const PLATFORM_DEFS=[
   "limit": 63206,
   "best": "18:00",
   "bestLabel": "5–8 PM",
-  "who": "pixel2tech",
-  "handle": "MeWe",
+  "who": "",
+  "handle": "",
   "color": "#007ee5",
   "hint": "Timeline and group updates via MeWe OAuth2.",
   "mcp": "Native OAuth2"
@@ -423,8 +402,8 @@ const PLATFORM_DEFS=[
   "limit": 300,
   "best": "14:00",
   "bestLabel": "12–4 PM",
-  "who": "agent",
-  "handle": "Moltbook",
+  "who": "",
+  "handle": "",
   "color": "#e03e36",
   "hint": "Agent-native submolt posts via Moltbook claim flow.",
   "mcp": "Agent Claim"
@@ -443,16 +422,11 @@ const TEMPLATES=[
 const TAGSETS=[
  ["Video editing","#videoeditor #videoediting #premierepro #aftereffects #reels #shorts"],
  ["Design","#graphicdesign #designer #figma #branding #uiux #designinspiration"],
- ["Pixel2Tech","#pixel2tech #digitalagency #webdesign #seo #socialmediamarketing"],
  ["AI video","#aivideo #higgsfield #veo3 #midjourney #aicreator #genai"],
  ["Freelance","#freelancer #remotework #videoeditorforhire #contentcreator"]];
-/* The accounts, names and hashtags above belong to the first installation. Another client, or a person with a list of accounts of their own, starts without them. */
-const ownAccountList=(()=>{try{const v=JSON.parse(localStorage.getItem("sm-accounts-list"));
-  return Array.isArray(v)&&(!v.length||v.some(x=>x&&typeof x.name==="string"&&typeof x.user==="string"))&&!v.some(x=>/^@?pixel_2tech$/i.test(x?.user||""));}catch(e){return false;}})();
-if(ownAccountList||typeof window!=="undefined"&&window.OmniWorkspaces?.extra){PLATFORMS.length=0;PLATFORM_DEFS.forEach(d=>{d.who="";d.handle="";if(/Pixel2Tech|Candy/.test(d.hint||""))d.hint="";});
-  TAGSETS.splice(TAGSETS.findIndex(t=>t[0]==="Pixel2Tech"),1);}
-const WEEK=[["Monday","Tutorial reel"],["Tuesday","LinkedIn post plus a design post"],["Wednesday","Before/after reel"],
- ["Thursday","Client result or testimonial"],["Friday","AI video experiment"],["Saturday","Behind the scenes"],["Sunday","Weekly recap and next-week teaser"]];
+/* The words are only grey examples in the empty fields */
+const WEEK=[["Monday","A tip"],["Tuesday","Behind the scenes"],["Wednesday","Before and after"],
+ ["Thursday","Customer story"],["Friday","A question"],["Saturday","Product or offer"],["Sunday","Weekly recap"]];
 const PROMPTS=[
  ["Write a caption","Write 3 caption options for this reel. First line states the result, body stays under 80 words, one call to action, 5 hashtags. Do not invent numbers."],
  ["Content ideas","Give me 7 reel ideas for a video editor this week, with a hook for each."],
@@ -718,19 +692,6 @@ try{if(localStorage.getItem("sm-save-marker")==="1"){
     const t=localStorage.getItem(k+"-tmp");if(t!==null)localStorage.setItem(k,t);});
   localStorage.removeItem("sm-save-marker");}}catch(e){}
 let notes=store.get("sm-notes",{}),posts=store.get("sm-posts",[]),stats=store.get("sm-stats",[]),outreach=store.get("sm-outreach",[]),connected=store.get("sm-connected",{}),bio=store.get("sm-bio",[]),inbox=store.get("sm-inbox",[]);
-/* Demo mode (?demo=1): sirf khali data par [DEMO] posts/chats, save nahi hotay */
-try{if(new URLSearchParams(location.search).get("demo")==="1"&&!posts.length){
-const _d=new Date(),_iso=n=>{const x=new Date(_d);x.setDate(x.getDate()+n);return x.toISOString().slice(0,10);};
-posts=[["Instagram","ready",0,"19:00","[DEMO] Stop scrolling. This reel explains the hook in 3 seconds."],
-["LinkedIn Profile","review",1,"09:00","[DEMO] What 5 years of editing taught me about retention."],
-["Facebook Page","draft",2,"13:00","[DEMO] Before vs after: the same clip, trimmed from 40 seconds to 25."],
-["YouTube","ready",3,"18:00","[DEMO] Full breakdown: captions, pacing and sound design."]]
-.map((p,i)=>({id:"demo-"+i,order:i+1,platform:p[0],account:"",date:_iso(p[2]),time:p[3],status:p[1],text:p[4],media:"",comment:"",recycle:0,workspace_id:null,workspace_name:"",variants:{},post_type:"post",timezone:"Asia/Karachi",history:[]}));
-if(!inbox.length)inbox=[["Instagram","demo_brand","[DEMO] Loved the reel. Can you share your rates?","comment"],
-["Facebook Page","demo_client","[DEMO] Please send the revised cover today.","dm"],
-["WhatsApp","demo_lead","[DEMO] Assalamualaikum, I need a monthly content package.","dm"]]
-.map((m,i)=>({id:"demo-in-"+i,platform:m[0],account:"",sender:m[1],message:m[2],kind:m[3],reply:"",status:"new",received_at:_iso(0)}));
-}}catch(e){}
 let editId=null,toastTimer=null,preEditDraft=null;
 const selectedPosts=new Set();
 let showAllPlatforms=false;
@@ -991,7 +952,7 @@ function sanitizeStats(v){
     const row={date:normDate39(x.date),platform:resolvePlatform(x.platform) /* Cycle 39 (937) */,account:(linkLikeAccount(_str(x.account,120))||badHandleShape(_str(x.account,120))||/^@+$/.test(normHandle40(_str(x.account,120)) /* Cycle 40 (957) */)||invisibleHandle(_str(x.account,120)))?"":normHandle40(_str(x.account,120)) /* Cycle 40 (957) */ /* Cycle 32 (808) */ /* Cycle 25 (667) + Cycle 26 (672) + Cycle 31 (773) */, /* Cycle 19 (520) */followers:cap(x.followers,1000000000000),reach:cap(x.reach,1000000000000),engagement:cap(x.engagement,1000000000000),posts_count:cap(x.posts_count??x.posts,1000000000),source:normEnum38(x.source,["manual","mcp","bulkpublish","upload-post","postfast","api"],"manual") /* Cycle 38 (931) + Cycle 39 (939) */};
     byKey.set(row.platform+"|"+row.date+"|"+row.account.trim().replace(/^@+/,"") /* Cycle 32 (808) */.normalize("NFC").toLowerCase(),row); /* Cycle 25 (663) */}); /* Cycle 14 (380) */
   return [...byKey.values()].slice(0,5000); /* Cycle 34 (842) */}
-const INBOX_LABEL={new:"Unread",read:"Seen",replied:"Replied",closed:"Done"};
+const INBOX_LABEL={new:"Unread",read:"Read",replied:"Replied",closed:"Done"};
 /* Inbox fields kept only when filled: the linked post, a reply still being written (editing holds the text set aside
    while a saved reply is changed), earlier replies, and the day the owner marked a Comment to DM message as sent.
    A comment can also hold its exact time, a note, a person, a reminder day, the day it was hidden here, its likes, and
@@ -1156,7 +1117,8 @@ function copyText(txt,msg){
 }
 /* The message goes into the open pop-up. Outside it, the pop-up covers it, blocks its Undo button and hides it from screen readers. */
 let toastBox=null,toastKeep=null;
-function placeToast(){const open=[...document.querySelectorAll("dialog:modal,#platform-dd-panel:popover-open")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
+/* A question lies on top of an older message, so the message never covers what is asked. */
+function placeToast(){const open=[...document.querySelectorAll("dialog:modal:not(#ask-dialog),#platform-dd-panel:popover-open")],a=document.activeElement,at=open.find(d=>d.contains(a))||open.pop()||document.body;
   toastBox=toastBox||document.getElementById("toast");if(toastBox.parentNode===at)return false;at.append(toastBox);
   /* A dialog that draws itself anew would take the message and its Undo with it */
   toastKeep?.disconnect();toastKeep=null;
@@ -1165,25 +1127,25 @@ function placeToast(){const open=[...document.querySelectorAll("dialog:modal,#pl
 /* The message steps aside for buttons that cannot be scrolled out from under it: a bar that sticks to the edge, the buttons of a pop-up, the last row of a page. */
 function clearToast(){
   const el=toastBox;if(!el)return;el.style.translate="";if(!el.classList.contains("show"))return;
-  if(!el.contains(document.activeElement))placeToast(); /* a dialog that opened meanwhile lies on top of it */
-  if(!el.isConnected)return;
+  /* A message from before a pop-up stays on the page behind it. It must not lie on the choices of the pop-up. */
+  if(!el.isConnected||[...document.querySelectorAll("dialog:modal")].some(d=>!d.contains(el)&&!d.contains(el.parentNode)&&!el.parentNode.closest("dialog")))return;
   const root=el.parentNode,page=root===document.body,vh=innerHeight,zoom=parseFloat(document.documentElement.style.zoom)||1;
   const box=el.getBoundingClientRect(),up=box.top>vh/2;let top=box.top,bottom=box.bottom;
-  const held=(s,r)=>!up?r.top+s.scrollTop<box.bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>box.top-4;
+  const held=(s,r)=>!up?r.top+s.scrollTop<bottom+4:r.bottom-(s.scrollHeight-s.clientHeight-s.scrollTop)>top-4; /* against the place it has moved to by then */
   const stays=(b,r)=>{for(let p=b;p&&p!==root;p=p.parentElement){const c=getComputedStyle(p);
       if(c.position==="fixed"||c.position==="sticky")return true;
       if(p!==b&&/auto|scroll/.test(c.overflowY)&&p.scrollHeight>p.clientHeight+1)return held(p,r);}
     return held(page?document.scrollingElement:root,r);};
   const hits=[...root.querySelectorAll("button,a[href],input,select,textarea")].filter(b=>!el.contains(b)&&b.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))
-    .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh&&stays(b,r)).map(x=>x[1]);
+    .map(b=>[b,b.getBoundingClientRect()]).filter(([b,r])=>r.width>2&&r.height>2&&r.right>box.left&&r.left<box.right&&r.bottom>0&&r.top<vh);
   for(let i=0;i<8;i++){
-    const r=hits.find(r=>r.bottom>top-4&&r.top<bottom+4);if(!r)break;
+    const r=hits.find(([b,r])=>r.bottom>top-4&&r.top<bottom+4&&(stays(b,r)||b===document.activeElement&&b.matches("input")))?.[1];if(!r)break;
     const d=up?r.top-10-bottom:r.bottom+10-top;top+=d;bottom+=d;}
-  if(top!==box.top&&Math.abs(top-box.top)<vh*.4&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
+  if(top!==box.top&&Math.abs(top-box.top)<vh*.25&&top>8&&bottom<vh-8)el.style.translate="0 "+Math.round((top-box.top)/zoom)+"px";
 }
 let toastMove=0;
-["click","scroll"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
-document.addEventListener("close",e=>{if(toastBox&&e.target.contains(toastBox)){placeToast();clearToast();}},true);
+["click","scroll","input"].forEach(t=>document.addEventListener(t,()=>{if(!toastBox||!toastBox.classList.contains("show"))return;clearTimeout(toastMove);toastMove=setTimeout(clearToast,200);},{capture:true,passive:true}));
+document.addEventListener("close",e=>{if(toastBox&&e.target.matches("dialog")){if(e.target.contains(toastBox))placeToast();clearToast();}},true);
 function toast(msg,undoFn){
   const moved=placeToast(),el=toastBox;
   el.textContent=msg;el.classList.add("show");el.classList.toggle("action",!!undoFn);
@@ -1194,10 +1156,10 @@ function toast(msg,undoFn){
     b.onclick=()=>{el.classList.remove("show","action");Promise.resolve(undoFn()).then(ok=>{if(ok!==false&&!el.classList.contains("show"))toast("Undone");});};el.appendChild(b);}
   const hide=()=>{if(el.matches(":hover,:focus-within")){toastTimer=setTimeout(hide,3000);return;} /* it waits while someone is on it */
     el.classList.remove("show","action");};
-  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?15000:2200);
+  clearTimeout(toastTimer);toastTimer=setTimeout(hide,undoFn?6000:2200);
   clearToast();
 }
-/* Undo sits at the end of the page, too many Tab presses away for 15 seconds. Ctrl Z presses it, except while typing. */
+/* Undo sits at the end of the page, too many Tab presses away for 6 seconds. Ctrl Z presses it, except while typing. */
 document.addEventListener("keydown",e=>{
   if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.defaultPrevented||e.key.toLowerCase()!=="z")return;
   const b=document.querySelector("#toast.show button"),a=document.activeElement;
@@ -1387,12 +1349,23 @@ let scrollTimer;
 addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(keepScroll,150);},{passive:true});
 function holdBack(){if(pageReady&&pageIndex===0&&innerWidth<900)history.pushState({page:currentSection,i:++pageIndex,y:Math.round(scrollY)},"",location.href);}
 /* Back closes what lies on top first: a dialog, a side panel, an open conversation or settings page on a phone, an open project or campaign. */
+const TOP_POPS=".phone-sheet,.ws-menu,.cx-pop,.cx-panel";
+document.addEventListener("toggle",e=>{if(e.newState==="open"&&e.target.matches?.(TOP_POPS))holdBack();},true);
 function closeTopLayer(){
-  const dlg=[...document.querySelectorAll("dialog[open]")].pop();
+  const dlg=[...document.querySelectorAll("dialog[open]")].pop(),pop=[...document.querySelectorAll(":is("+TOP_POPS+"):popover-open")].pop();
+  if(pop&&(!dlg||dlg.contains(pop))){const d=pop.closest("details");
+    if(pop.matches(".cx-panel"))togglePlatformDropdown(false);else if(pop.matches(".ws-menu,.cx-pop"))pop.querySelector(".ws-x,.cx-close")?.click();
+    else if(d)d.open=false;else closeMoreMenus(pop.parentElement.querySelector('[aria-haspopup="menu"]'));
+    return true;}
+  const small=!dlg&&document.querySelector("#notif-panel:not([hidden]),#profile-pop:not([hidden])");
+  if(small&&small.getClientRects().length){if(small.id==="notif-panel")closeNotif(true);else document.getElementById("profile-btn").click();return true;}
+  const menu=!dlg&&[...document.querySelectorAll(".more-menu:not([hidden])")].find(x=>x.getClientRects().length);
+  if(menu){closeMoreMenus(menu.parentElement.querySelector('[aria-haspopup="menu"]'));return true;}
   if(dlg){if(dlg.dispatchEvent(new Event("cancel",{cancelable:true}))&&dlg.open)dlg.close();return true;}
   if(sidePanel){closeSidePanel();return true;}
   const list=[...document.querySelectorAll(".section.active :is(.chat-back,.wa-back-to-list,#crm-back,.st-back,.camp-back,#site-all-projects)")].find(x=>x.getClientRects().length);
   if(list){list.click();return true;}
+  if(currentSection==="calendar"&&calView==="day"&&calFromMonth){calFromMonth=false;setCalView("month");return true;}
   return false;
 }
 window.addEventListener("popstate",e=>{
@@ -1433,7 +1406,8 @@ function applyInviteHash(){
   openSection("team");
   const wsEl=document.getElementById("team-accept-ws"),tokEl=document.getElementById("team-accept-token");
   if(wsEl)wsEl.value=ws;if(tokEl)tokEl.value=token;
-  try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws,token,be:be||""}));}catch(e){}
+  const more={};for(const k of ["team","by","role","email"])more[k]=String(q.get(k)||"").replace(/\s+/g," ").trim().slice(0,k==="email"?120:60);
+  try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws,token,be:be||"",...more}));}catch(e){}
   if(be){const beEl=document.getElementById("be-url");
     /* Cycle 24 (638): invite wala backend chup chaap nahi lagta,
        khali field ho tab bhi server ka naam saaf dikhta hai */
@@ -1478,16 +1452,16 @@ function postHTML(p,selectable,inQueue){
     ${safeUrl(p.media)?`<div class="meta mt2">Media: <a href="${esc(safeUrl(p.media))}" target="_blank" rel="noopener noreferrer">${esc(p.media)}</a></div>`:""}
   </div><div class="acts">
     ${inQueue?(window.OmniTeamApproval?.button(p)||"")+(window.OmniDeliveryCheck?.button(p)||""):""}
-    ${inQueue&&can.post&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post now: ${tag}">Post now</button>`:""}
+    ${inQueue&&can.post&&needsHandPost(p)&&!window.OmniDeliveryCheck?.isHeld(p)?`<button type="button" class="btn" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Post it yourself: ${tag}">Post it yourself</button>`:""}
     ${can.edit?`<button type="button" class="ghost" data-act="editPost" data-ev="click" data-args='[${numId(p.id)}]' aria-label="Edit ${tag}">Edit</button>`:""}
     <button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for this post: ${tag}" title="More actions" data-fkey="post-more-${numId(p.id)}" data-act="toggleMore" data-ev="click" data-args='["$this",${numId(p.id)}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
     <div class="more-menu" role="menu" hidden>
-      ${p.status!=="posted"&&can.post?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post now by hand</button>`:""}
+      ${p.status!=="posted"&&can.post?`<button type="button" role="menuitem" data-act="postNow" data-ev="click" data-args='[${numId(p.id)}]'>Post it yourself</button>`:""}
       <button type="button" role="menuitem" data-act="copyPost" data-ev="click" data-args='[${numId(p.id)}]'>Copy caption</button>
       ${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${numId(p.id)}">${esc(m[0])}</button>`).join("")}
       ${can.states.length?`<button type="button" role="menuitem" data-act="cycleStatus" data-ev="click" data-args='[${numId(p.id)}]'>Change status</button>`:""}
       <button type="button" role="menuitem" data-act="dupPost" data-ev="click" data-args='[${numId(p.id)}]'>Duplicate</button>
-      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>Repeat in ${+p.recycle||14} days</button>
+      <button type="button" role="menuitem" data-act="recyclePost" data-ev="click" data-args='[${numId(p.id)}]'>${copyLabel(p)}</button>
       ${p.recycle&&can.edit?`<button type="button" role="menuitem" data-act="stopRepeat" data-ev="click" data-args='[${numId(p.id)}]'>Stop repeating</button>`:""}
       ${can.post?`<button type="button" role="menuitem" data-act="editPostResult" data-ev="click" data-args='[${numId(p.id)}]'>${hasResult(p)?"Edit results":"Add results"}</button>`:""}
       ${can.own?`<button type="button" role="menuitem" data-act="sharePostLink" data-ev="click" data-args='[${numId(p.id)}]'>Share with client</button>`:""}
@@ -1538,7 +1512,7 @@ async function loadPostFaults(now){
 }
 function postFault(p){
   const f=p.server_id&&p.status!=="posted"&&postFaults.get(serverId(p.server_id));if(!f||window.OmniDeliveryCheck?.isHeld(p))return null;
-  if(f.hold)return f.hold==="paused"?{title:"Not sent",why:"Sending is paused for this account",act:"openPostAccount",label:"Open the account"}:{title:"Not sent",why:"Its time passed while sending was paused",act:"reschedulePost",label:"Reschedule"};
+  if(f.hold)return f.hold==="paused"?{title:"Not sent",why:"Posting is paused for this account",...(canPause()?{act:"pausePosting",label:"Resume posting"}:{act:"openPostAccount",label:"Open the account"})}:{title:"Not sent",why:"Its time passed while sending was paused",act:"reschedulePost",label:"Reschedule"};
   if(f.unclear)return window.OmniDeliveryCheck?null:{title:"Not confirmed",why:"It may be live already. Look at the account first",act:"openSendingStatus",label:"Check sending"};
   const why=/confirmed not published/i.test(f.text||"")?"You checked the account and the post is not there":sliceChars(String(f.text||"The platform gave no reason").replace(/^[a-z-]+-(?:required|authorized|recovered):\s*/,"").replace(/^(?:BulkPublish|Scheduler) error:\s*/,"").trim(),180);
   const step=[[/exact account|channels match|unintended/i,"editPost","Choose the account"],[/characters|shorten|too long|caption is/i,"editPost","Shorten the text"],
@@ -1568,14 +1542,35 @@ async function retryPost(id){
   catch(e){toast("Could not try again: "+e.message);}
   loadPublishQueue();loadPostFaults(true);
 }
+/* Pause posting: the server stops sending for one account until it is resumed (POST /api/connections/:id/publishing) */
+const pausable=()=>backend.token?connections.filter(c=>c.publishing_queue):[];
+const canPause=()=>["owner","admin"].includes(myRole)&&pausable().length>0;
+const pausedAccount=p=>pausable().find(c=>c.publishing_queue.paused&&basePlatform(c.platform)===p.platform&&(!p.account||sameAccount(c.handle,p.account))&&(!p.workspace_id||c.workspace_id===p.workspace_id));
+function pausePosting(){
+  if(!canPause())return toast("Connect an account that posts by itself first");
+  postDialog({id:0,title:"Pause posting",body:'<p class="sub">A paused account sends nothing until you resume it.</p><div class="q-pause"></div>',
+    wire:dlg=>{const box=dlg.querySelector(".q-pause"),err=dlg.querySelector(".field-error");
+      const draw=()=>{box.innerHTML=pausable().map(c=>{const off=c.publishing_queue.paused,name=esc(c.platform+" "+(c.handle||""));
+        return `<div class="q-pause-row">${platChip(c.platform)}<span><b>${esc(c.handle||c.platform)}</b><small>${off?"Paused":"Posting"}</small></span><button type="button" class="${off?"btn":"ghost"}" data-conn="${numId(c.id)}" aria-label="${off?"Resume":"Pause"} ${name}">${off?"Resume":"Pause"}</button></div>`;}).join("");};
+      draw();
+      box.addEventListener("click",async e=>{const b=e.target.closest("[data-conn]"),c=b&&connections.find(x=>x.id===+b.dataset.conn);if(!c||b.disabled)return;
+        b.disabled=true;err.textContent="";const paused=!c.publishing_queue.paused;
+        try{const d=await beFetch("/api/connections/"+c.id+"/publishing",{method:"POST",body:JSON.stringify({workspace_id:c.workspace_id,paused,revision:c.publishing_queue.revision})});Object.assign(c,d.connection);}
+        catch(x){err.textContent=x.message;b.disabled=false;return;}
+        draw();box.querySelector('[data-conn="'+c.id+'"]')?.focus();await loadAuto();refreshPostViews();void loadPostFaults(true);});}});
+}
 /* In plain words: who sends this post, the app or the user */
 function sendWords(p){
   if(p.status==="posted")return null;
+  if(pausedAccount(p))return {auto:true,text:"Posting is paused"};
   if(!goesOutByItself(p))return {auto:false,text:"You post this by hand"};
   if(p.status!=="ready")return {auto:true,text:"Goes out by itself once it is Ready"};
   const w=p.server_id&&autoWaits.get(p.server_id);if(w)return {auto:true,text:"Being sent. "+(w.reason||"It goes on by itself.")};
   return isOverduePost(p)?{auto:true,late:true,text:"Should have gone out by itself"}:{auto:true,text:"Goes out by itself"};}
-const sendHTML=p=>{const w=sendWords(p);return w?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
+/* When every open post goes out by hand, the line under the title says it once and the cards stay quiet. all: say it anyway. */
+let handOnly=false;
+const readHandOnly=()=>{const open=posts.filter(p=>p.status!=="posted");handOnly=!!open.length&&!open.some(p=>pausedAccount(p)||goesOutByItself(p));};
+const sendHTML=(p,all)=>{const w=sendWords(p);return w&&(all||w.auto||!handOnly)?`<span class="q-send${w.late?" is-late":""}">${w.auto?Q_ICON.auto:Q_ICON.hand}${w.text}</span>`:"";};
 const stateHTML=p=>`<span class="q-state is-${esc(p.status)}">${STATUS_LABEL[p.status]||esc(p.status)}</span>`;
 const postResults=p=>typeof resultWords==="function"?(hasResult(p)?resultWords(p).replace(/^./,c=>c.toUpperCase())+(resultSource(p)?". "+resultSource(p):""):""):p.result_reach||p.result_saves||p.result_clicks?["reach","saves","clicks"].map(k=>k[0].toUpperCase()+k.slice(1)+" "+Number(p["result_"+k]||0).toLocaleString("en")).join(", "):"";
 /* What the server lets this person do with a post. An older server does not say p.access, then only the role counts. */
@@ -1594,15 +1589,17 @@ function queuePostHTML(p,inDay,fixed){
   const text=effectiveVariant(p),shown=charCount(text)>300?sliceChars(text,300)+"…":text,type={reel:"Reel",story:"Story",carousel:"Carousel",video:"Video"}[p.post_type],place=placeOf(p.timezone),tag=esc(p.platform+" post"+(text.trim()?": "+sliceChars(text.trim().replace(/\s+/g," "),40):"")); /* tells the rows apart for a screen reader */
   const badges=OmniPostParts.badges(p),live=badges.includes("cdm-live-link")?"":safeUrl(p.live_url),results=postResults(p);
   /* the two steps this post needs now; everything else is in the menu */
-  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&send.late?["sending","time"]:needsHandPost(p)?["post","time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
-  const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,post:can.post,results:can.post};steps=steps.filter(k=>may[k]!==false);
+  let steps=posted?(results?[]:["results"]):fault?["fix"]:held?[]:stuck?["edit"]:late&&p.status==="review"&&!more?["approve",team?"edit":"time"]:late&&send.late?["sending","time"]:needsHandPost(p)?[need?"media":"post",team?"edit":"time"]:!locked&&(late||!p.date)?["time","edit"]:["edit"];
+  const can=postRights(p),may={edit:can.edit,time:can.edit,fix:can.edit,media:can.edit,post:can.post,results:can.post,approve:can.states.includes("ready")},look=!can.edit&&!can.post&&!can.own;steps=steps.filter(k=>may[k]!==false);
   if(more)steps=steps.slice(0,1); /* never more than two buttons on a row */
-  const lead=!!fault||steps.includes("post")||/class="btn"/.test(more);
-  const btn={edit:["editPost","Edit"],post:["postNow","Post now"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
+  const main=["post","fix","media","approve"],lead=!!fault||steps.some(k=>main.includes(k))||/class="btn"/.test(more);if(look)fixed=true;
+  const btn={edit:["editPost","Edit"],post:["postNow","Post it yourself"],media:["editPost",addWords(need)],approve:["approvePost","Approve"],time:["reschedulePost",p.date?"Reschedule":"Set a date"],results:["editPostResult","Add results"],sending:["openSendingStatus","Check sending"],fix:fault&&[fault.act,fault.label]};
   const item=(label,act,cls)=>`<button type="button" role="menuitem"${cls?` class="${cls}"`:""} data-act="${act}" data-ev="click" data-args='[${id}]'>${label}</button>`;
-  const step=(dir,label)=>`<button type="button" role="menuitem" data-act="movePost" data-ev="click" data-args='[${id},${dir}]'>${label}</button>`;
+  /* the second half of the menu: it opens with More */
+  const rest=(label,act,args)=>`<button type="button" role="menuitem" class="is-rest" hidden data-act="${act}" data-ev="click" data-args='[${args||id}]'>${label}</button>`;
+  const swap=(document.getElementById("q-sort")||{}).value==="date"?["Swap with post above","Swap with post below"]:["Move up","Move down"];
   return `<div class="item q-post${late?" is-late":""}${lead?" is-hand-late":""}${selectedPosts.has(p.id)?" selected":""}${fixed?" no-drag":""}" data-post-id="${id}">
-    <input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${id},"$checked"]'>
+    ${look?"<span></span>":`<input type="checkbox" class="pick" aria-label="Select ${tag}" ${selectedPosts.has(p.id)?"checked":""} data-act="toggleSelect" data-ev="change" data-args='[${id},"$checked"]'>`}
     <span class="draghandle" role="button" tabindex="0" title="Drag to move" aria-label="Move ${tag}. Use the up and down arrow keys" data-fkey="post-drag-${id}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>
     ${postShot(p,"l",true)}
     <div class="main">
@@ -1610,18 +1607,26 @@ function queuePostHTML(p,inDay,fixed){
       <div class="text" data-act="${can.edit||posted?"openQueuePost":"postDetails"}" data-ev="click" data-args='[${id}]'><span>${esc(shown)}</span></div>
       <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,fault)}${late&&!fault&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${fault||stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}${p.assignee&&memberName(p.assignee)?`<span title="Assigned to ${esc(memberName(p.assignee))}">${Q_ICON.user}<span class="sr-only">Assigned to </span>${esc(memberName(p.assignee))}</span>`:""}${team?`<span>Team: ${esc(p.workspace_name||("workspace "+team))}</span>`:""}${p.recycle?`<span>${Q_ICON.repeat}Repeats ${esc(repeatWords(p))}</span>`:""}${results?`<span>${esc(results)}</span>`:""}${live?`<a href="${esc(live)}" target="_blank" rel="noopener noreferrer">Open the live post</a>`:""}${badges}</div>
     </div>
-    <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${k==="post"||k==="fix"?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
+    <div class="acts q-btns">${more}${steps.map(k=>`<button type="button" class="${main.includes(k)?"btn":"ghost"} q-${k}" data-act="${btn[k][0]}" data-ev="click" data-args='[${id}]' aria-label="${btn[k][1]}, ${tag}">${btn[k][1]}</button>`).join("")}</div>
     <div class="acts q-menu"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${tag}" title="More actions" data-fkey="post-more-${id}" data-act="toggleMore" data-ev="click" data-args='["$this",${id}]'><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/></svg></button>
       <div class="more-menu" role="menu" aria-label="More actions" hidden>
-        ${can.edit?item("Edit","editPost",steps.includes("edit")?"on-phone":""):""}${item("View details","postDetails")}
-        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(!can.post?"":(steps.includes("post")||stuck?"":item("Post now by hand","postNow"))+item("Mark as posted","markPosted"))+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
-        ${item("Copy caption","copyPost","sep")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}${can.own?item("Share with client","sharePostLink"):""}
-        ${can.states.length?item("Change status","cycleStatus","sep"):""}${item("Duplicate","dupPost")}${item("Repeat in "+(+p.recycle||14)+" days","recyclePost")}${p.recycle&&can.edit?item("Stop repeating","stopRepeat"):""}${posted&&can.post?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
-        ${fixed?"":step(-1,"Move up").replace("<button","<button class=\"sep\"")+step(1,"Move down")}
-        ${can.own?item("Delete","delPost","danger"):""}
+        ${look?item("View details","postDetails")+item("Copy caption","copyPost"):`${can.edit?item("Edit","editPost",steps.includes("edit")?"on-phone":""):""}${posted?item("View details","postDetails"):""}
+        ${p.status==="review"&&p.review_decision_version&&!more&&window.OmniTeamApproval?item("Review","reviewPost"):""}${posted?"":(!can.post||steps.includes("post")||stuck?"":item("Post it yourself","postNow"))+(steps.includes("time")||team||held?"":item(p.date?"Reschedule":"Set a date","reschedulePost"))}
+        ${can.states.length?item("Change status","cycleStatus"):""}${posted&&can.post?item(results?"Edit results":"Add results","editPostResult",results?"":"on-phone"):""}
+        ${item("Duplicate","dupPost","sep")}${can.own?item("Share with client","sharePostLink"):""}
+        <button type="button" role="menuitem" class="q-menu-all" aria-expanded="false" data-act="showMenuRest" data-ev="click" data-args='["$this"]'>More</button>
+        ${posted?"":rest("View details","postDetails")}${posted||!can.post?"":rest("Mark as posted","markPosted")}${rest("Copy caption","copyPost")}${OmniPostParts.menu(p).map(m=>`<button type="button" role="menuitem" class="is-rest" hidden data-post-part="${esc(m[1])}" data-post-ref="${id}">${esc(m[0])}</button>`).join("")}
+        ${rest(copyLabel(p),"recyclePost")}${p.recycle&&can.edit?rest("Stop repeating","stopRepeat"):""}${fixed?"":rest(swap[0],"movePost",id+",-1")+rest(swap[1],"movePost",id+",1")}
+        ${can.own?item("Delete","delPost","danger"):""}`}
       </div></div>
   </div>`;
 }
+const addWords=need=>need==="a video"?"Add video":"Add photo or video";
+/* One copy on one later day, so the label names that day */
+const copyLabel=p=>{const {date,ended}=nextRepeat(p,+p.recycle||14);return date&&!ended?"Copy for "+repeatDay(date):"Copy for a later day";};
+function approvePost(id){return setPostStatus(id,"ready",{approve:true});}
+/* Brings a post that moved to another day into view */
+function showPostCard(id){const el=document.querySelector('.section.active :is(.item,.cal-post)[data-post-id="'+id+'"]');if(el)el.scrollIntoView({block:"center",behavior:calmMotion()?"instant":"smooth"});}
 /* Pressing the caption opens the post: a posted one to read, any other to edit. Marking text with the mouse does nothing. */
 function openQueuePost(id){if(String(window.getSelection()))return;const p=posts.find(x=>x.id===id);if(p)p.status==="posted"?postDetails(id):editPost(id);}
 /* Everything about one post, without leaving the page */
@@ -1633,11 +1638,11 @@ function postDetails(id){
   postDialog({id,title:"Post details",
     body:`${OmniPostParts.media(p)||(link?`<div class="om-thumbs"><span class="om-box"><img src="${esc(link)}" alt=""></span></div>`:"")}
       <p class="pd-line">${platChip(p.platform)}<b>${esc(whenShort(p))}</b><span>${esc(p.platform)}${p.account?", "+esc(p.account):""}</span></p>
-      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,postFault(p))}${isOverduePost(p)&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${stuck?"":sendHTML(p)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</div>
+      <div class="q-foot">${note?`<div class="q-note">${note}</div>`:""}${faultHTML(p,postFault(p))}${isOverduePost(p)&&!stuck?'<span class="q-late">Overdue</span>':""}${stateHTML(p)}${stuck?"":sendHTML(p,true)}${need?`<span class="q-need">${Q_ICON.media}Needs ${need}</span>`:""}</div>
       <p class="pd-text">${esc(effectiveVariant(p))}</p><button type="button" class="plain pd-copy" data-pd="copyPost">Copy caption</button>
       ${rows.length?`<dl class="pd-list">${rows.map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl>`:""}
       ${p.history&&p.history.length?`<details class="pd-hist"><summary>History (${p.history.length})</summary><ul>${p.history.slice().reverse().map(h=>`<li><time>${esc(validDate(h.at)?dayShort(h.at):h.at)}</time><span>${esc(h.what)}</span></li>`).join("")}</ul></details>`:""}
-      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand||more)?"ghost":"btn"}" data-pd="editPost">Edit</button>`:""}${more}${hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post now</button>':""}</div>`,
+      <div class="pd-acts">${canDragCalendarPost(p)?`<button type="button" class="ghost" data-pd="reschedulePost">${p.date?"Reschedule":"Set a date"}</button>`:p.status==="posted"&&can.post?'<button type="button" class="ghost" data-pd="editPostResult">Results and link</button>':""}${can.edit?`<button type="button" class="${can.post&&(hand&&!need||more)?"ghost":"btn"}" data-pd="editPost">${hand&&need?addWords(need):"Edit"}</button>`:""}${more}${!need&&hand&&can.post?'<button type="button" class="btn" data-pd="postNow">Post it yourself</button>':""}</div>`,
     wire:dlg=>{dlg.querySelector(".ask-actions").append(...dlg.querySelector(".pd-acts").children);
       dlg.addEventListener("click",e=>{if(e.target.closest("[data-post-part]"))return dlg.close();const b=e.target.closest("[data-pd]");if(!b)return;
       if(b.dataset.pd==="copyPost")return copyInDialog(dlg,effectiveVariant(p),'[data-pd="copyPost"]');
@@ -1675,7 +1680,7 @@ function reschedulePost(id){reschedulePosts([id]);}
 function reschedulePosts(ids){
   const all=ids.map(id=>posts.find(p=>p.id===id)).filter(Boolean),can=all.filter(canDragCalendarPost).sort((a,b)=>postDueMs(a)-postDueMs(b)||0);
   if(!can.length)return toast(all.some(isHeldPost)?"Check first if this post went out. Then you can give it a new time":all.some(p=>p.workspace_id)?"Change a team post date in Edit so it goes through the approval flow":"A posted post keeps its date");
-  const passed="This time has passed. Pick a later one",stays=p=>p.status==="ready"?"":". It is still "+STATUS_LABEL[p.status]+", so change the status when it is finished";
+  const passed="This time has passed. Pick a later one";
   if(all.length===1){
     const p=can[0],free=nextQueueSlot(p),own=ownBestTime(q=>sameTarget(p,q)),same=validTime(p.time)?p.time:own?own.time:BEST[p.platform]||"19:00",next={date:addDaysISO(todayInTz(p.timezone),1),time:same};
     const pick=(s,label)=>s?`<button type="button" class="ghost" data-day="${s.date}" data-time="${s.time}">${label}<small>${esc(dayShort(s.date)+" "+clockText(s.time))}</small></button>`:"";
@@ -1690,7 +1695,7 @@ function reschedulePosts(ids){
         if(!validTime(time)){dlg.querySelector("#rs-time").focus();return "Pick a time";}
         if(postDueMs({date,time,timezone:cur.timezone})<=Date.now()){dlg.querySelector("#rs-time").focus();return passed;}
         if(date===cur.date&&time===cur.time)return true;
-        return giveTimes(new Map([[cur,{date,time}]]),()=>cur.platform+" is now "+whenText(cur)+stays(cur));}});}
+        const ok=giveTimes(new Map([[cur,{date,time}]]),()=>"Moved to "+whenText(cur));if(ok)setTimeout(()=>showPostCard(p.id),80);return ok;}});}
   const skipped=all.length-can.length,tomorrow=addDaysISO(karachiDate(),1);
   postDialog({id:0,title:"Reschedule "+plural(can.length,"post","posts"),okLabel:"Save",
     body:`<fieldset class="q-how"><legend class="sr-only">How to move them</legend>
@@ -1906,6 +1911,14 @@ setInterval(()=>{if(document.hidden)return;if(postPageOpen("dashboard"))renderLi
   if(seen===clockSeen)return;
   if(clockSeen){if(dragPostId!==null||dragCalId!==null||document.querySelector("dialog[open],.more-menu:not([hidden])"))return;refreshPostViews();}
   clockSeen=seen;},30000);
+/* Each number on Today opens its list */
+function openDashStat(e){
+  const el=e.target.closest("[data-stat]");if(!el||(e.type==="keydown"&&e.key!=="Enter"&&e.key!==" "))return;
+  e.preventDefault();const k=el.dataset.stat;
+  if(k==="due"||k==="accounts")return openSection(k==="due"?"outreach":"accounts");
+  setQueueFilter(k);openSection("queue");
+}
+["click","keydown"].forEach(t=>document.getElementById("dash-stats")?.addEventListener(t,openDashStat));
 function renderDash(){
   const now=new Date();
   renderLiveNext();
@@ -1926,11 +1939,11 @@ function renderDash(){
      strip. Hero violet card wala design pasand nahi aya. */
   const totalPosts=counts.ready+counts.draft+counts.review;
   document.getElementById("dash-stats").innerHTML=`
-    <div>${ringChip(counts.ready,totalPosts||counts.ready,"Posts ready")}<div class="n">${counts.ready}</div><div class="l">Posts ready</div></div>
-    <div class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
-    <div><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
-    <div><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
-    <div class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
+    <div data-stat="ready" role="button" tabindex="0">${ringChip(counts.ready,totalPosts||counts.ready,"Posts ready")}<div class="n">${counts.ready}</div><div class="l">Posts ready</div></div>
+    <div data-stat="due" role="button" tabindex="0" class="${due?"hot":""}">${barsChip([due,counts.ready,counts.review],"Follow-up due")}<div class="n">${due}</div><div class="l">Follow-up due</div></div>
+    <div data-stat="draft" role="button" tabindex="0"><span class="sup sup-letter" aria-hidden="true">D</span><div class="n">${counts.draft}</div><div class="l">${counts.draft===1?"Draft remaining":"Drafts remaining"}</div></div>
+    <div data-stat="review" role="button" tabindex="0"><span class="sup sup-letter sup-letter-pink" aria-hidden="true">R</span><div class="n">${counts.review}</div><div class="l">In review</div></div>
+    <div data-stat="accounts" role="button" tabindex="0" class="${connections.some(c=>c.status==="reconnect_needed")?"hot":""}">${ringChip(connDone,PLATFORMS.length,"Accounts connected")}<div class="n">${connDone}</div><div class="l">${backend.token?"Accounts connected":"Accounts marked as connected"}</div></div>`;
   const next=upNext().slice(0,UP_NEXT_SHOWN); /* Cycle 18 (491) + Cycle 19 (518) */
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
     '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
@@ -1941,8 +1954,8 @@ function renderDash(){
   renderChart("dash-chart");
   let day=0;const fu=outPlans()[0].steps.slice(1).map(s=>day+=Number(s.days)||0);
   document.getElementById("dash-fu").textContent=fu.length?"Day "+fu.join(", then day "):"No follow-ups in the plan";
-  const recent=outreach.filter(o=>!o.archived).sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
-  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):
+  const recent=outreach.filter(o=>!o.archived&&outGroup(o)!=="due").sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
+  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):dueList.length?'<div class="empty">Every brand is in Follow-up due.</div>':
     '<div class="empty"><b>No brands logged yet.</b> Add each brand you write to.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();renderBulkBar();
   if(postPageOpen("dashboard")&&!quietStats)countUp(document.getElementById("dash-stats"));
@@ -2039,7 +2052,10 @@ function paintQueueHead(filters,teams){
   btn.setAttribute("aria-expanded",String(document.body.classList.contains("qfilter-open")));
   document.getElementById("q-workspace").hidden=!teams;
   const late=posts.filter(needsYou).length,now=Date.now(),next=posts.filter(p=>p.status!=="posted"&&p.date).map(p=>[postDueMs(p),p]).filter(x=>x[0]>now).sort((a,b)=>a[0]-b[0])[0];
-  line.textContent=!posts.length?"Posts wait here until their time":(late?plural(late,"post needs","posts need")+" you. ":"")+(next?"Next: "+next[1].platform+", "+whenText(next[1]).replace(/^To/,"to"):late?"":"Nothing is planned");
+  const off=pausable().filter(c=>c.publishing_queue.paused).length,byDay=((document.getElementById("q-sort")||{}).value||"date")==="date"; /* by date, the heading Needs you has the number already */
+  const say=[late&&!byDay?plural(late,"post needs","posts need")+" you":"",next?"Next: "+next[1].platform+", "+whenText(next[1]).replace(/^To/,"to"):late?"":"Nothing is planned",off?"Posting is paused for "+plural(off,"account","accounts"):handOnly?"You post these by hand":""].filter(Boolean).join(". ");
+  line.textContent=!posts.length?"Posts wait here until their time":say;
+  if(posts.length&&(off?canPause():handOnly))line.insertAdjacentHTML("beforeend",off?' <button type="button" class="plain" data-act="pausePosting" data-ev="click">Resume</button>':' <button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["accounts"]\'>Connect accounts</button>');
 }
 let lastVisiblePostIds=new Set();
 function pruneSelection(){
@@ -2057,7 +2073,7 @@ function renderBulkBar(){
     const hidden=alive.filter(id=>!shown.has(id)).length,all=n>0&&[...shown].every(id=>selectedPosts.has(id));
     const act=(name,label,arg)=>`<button type="button" class="ghost small" data-act="${name}" data-ev="click"${arg?` data-args='["${arg}"]'`:""}>${label}</button>`;
     bar.classList.toggle("show",n>0);
-    if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all shown")}
+    if(bar.id==="bulkbar"){bar.innerHTML=n?`<span class="n">${plural(n,"post selected","posts selected")}${hidden?", "+hidden+" not shown here":""}</span>${hidden?act("pruneSelection","Remove hidden from selection"):all?"":act("selectAllShown","Select all")}
       <span class="acts">${act("bulkStatus","Mark ready","ready")}${act("bulkReschedule","Reschedule")}<button type="button" class="ghost small danger" data-act="bulkDelete" data-ev="click">Delete</button>${
         kebabMenu("More actions for the selected posts",[["Send to client","sendToClient",'["selected"]'],["Copy captions","bulkCopy","[]"],["Mark in review","bulkStatus",'["review"]'],["Mark draft","bulkStatus",'["draft"]'],["Mark posted","bulkStatus",'["posted"]'],...(members&&members.length?[["Assign to a person","bulkAssign","[]"]]:[])])}</span>
       <button type="button" class="ghost small icon-more" data-act="clearSelect" data-ev="click" aria-label="Clear selection" title="Clear selection"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`:"";return;}
@@ -2073,6 +2089,7 @@ function selectAllShown(){shownPostIds().forEach(id=>selectedPosts.add(id));refr
 let queueShowLimit=200,queueShowSig=""; /* Cycle 33 (829) */
 function showMorePosts(){queueShowLimit+=200;renderPosts();}
 function renderPosts(){
+  readHandOnly();
   const q=searchFold((document.getElementById("q-search").value||"").trim()); /* Cycle 26 (682) */
   const qAccount=q.replace(/^@+/,""); /* Cycle 23 (615) + Cycle 24 (640): sirf @ likhne par saari posts nahi atin */
   const f=document.getElementById("q-filter").value||"";
@@ -2133,7 +2150,7 @@ function renderPosts(){
     shownList.forEach(p=>{
       const key=groupKey(p),day=key!=="past"&&key!=="posted"&&key!=="none"; /* Cycle 19 (518) */
       if(key!==lastKey){lastKey=key;const n=inGroup[key],name=day?(/^To/.test(dayLabel(p.date,p.timezone,true))?dayLabel(p.date,p.timezone,true):dayShort(p.date)):key==="past"?"Needs you":key==="posted"?"Posted":"No date yet";
-        html+=`<div class="daygroup${key==="past"?" is-late":""}" data-day="${day?esc(p.date):""}"><b>${esc(name)}</b>${day&&/^To/.test(name)?`<span>${esc(dayShort(p.date))}</span>`:""}<span class="n">${plural(n,"post","posts")}</span>${key==="past"&&movable>1?`<button type="button" class="plain" data-act="rescheduleOverdue" data-ev="click">Reschedule ${movable===n?"all":movable}</button>`:""}</div>`;}
+        html+=`<div class="daygroup${key==="past"?" is-late":""}" data-day="${day?esc(p.date):""}"><b>${esc(name)}</b>${day&&/^To/.test(name)?`<span>${esc(dayShort(p.date))}</span>`:""}${n>1?`<span class="n">${plural(n,"post","posts")}</span>`:""}${key==="past"&&movable>1?`<button type="button" class="plain" data-act="rescheduleOverdue" data-ev="click">Reschedule ${movable===n?"all":movable}</button>`:""}</div>`;}
       html+=postHTML(p,true,day?"day":key);
     });
     document.getElementById("posts").innerHTML=html+moreHtml;
@@ -2850,7 +2867,7 @@ function fillEditor(p){
 }
 function dupPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");
   if(posts.length>=5000)return toast("The queue is at the 5,000-post limit. Delete some old posts first"); /* Cycle 35 (872) */
-  addPostCopy(clonePost(p),"Copy created as a draft");}
+  addPostCopy(Object.assign(clonePost(p),{date:"",time:""}),"Copy added as a draft without a date");} /* same account, day and minute would be the same post twice */
 function copyPost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("This post could not be found");const own=effectiveVariant(p);copyText(own+ /* Cycle 19 (501) */ /* Cycle 14 (382): apnay platform ki variant copy hoti hai */(p.comment?"\n\nFirst comment: "+p.comment:"")+(OmniPostParts.optText(p)?"\n\nSet in "+p.platform+":\n"+OmniPostParts.optText(p):""),"Caption copied");}
 /* One small form in its own dialog. onOk(dialog) may return an error text to show, or false to stay open. Focus goes back to the post's menu button. */
 function postDialog({title,body,okLabel,id,onOk,wire}){
@@ -2862,7 +2879,7 @@ function postDialog({title,body,okLabel,id,onOk,wire}){
   const err=dlg.querySelector(".field-error");
   dlg.addEventListener("close",()=>{dlg.remove();
     const back=from&&from!==document.body&&from.getClientRects().length?from:[...document.querySelectorAll('[data-fkey="post-more-'+id+'"]')].find(x=>x.getClientRects().length);if(back)back.focus({preventScroll:true});});
-  dlg.addEventListener("click",e=>{if(e.target===dlg||e.target.closest("[data-close]"))dlg.close();});
+  dlg.addEventListener("click",e=>{if(e.target===dlg&&!dlg.dataset.typed||e.target.closest("[data-close]"))dlg.close();});
   dlg.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();err.textContent="";
     const ok=dlg.querySelector('[type="submit"]');if(!ok||ok.disabled)return;ok.disabled=true;
     try{const r=await onOk(dlg);if(typeof r==="string")err.textContent=r;else if(r!==false)dlg.close();}
@@ -2991,18 +3008,25 @@ function postNow(id){
   const at=POST_AT[p.platform]||safeUrl(profileUrl({name:p.platform,user:p.account||"",url:""})),ahead=p.date&&postDueMs(p)>Date.now();
   const mediaStep=[files.length?(saver?`<button type="button" class="ghost" data-now-files>Download ${plural(files.length,"file","files")}</button>`:`<button type="button" class="ghost" data-now-edit>Open the post to get its ${plural(files.length,"file","files")}</button>`):"",
     /^data:image\//.test(media)?`<a class="ghost" href="${esc(media)}" download="post-${numId(p.id)}">Download photo</a>`:safeUrl(media)?`<a class="ghost" href="${esc(safeUrl(media))}" target="_blank" rel="noopener noreferrer">Open media</a>`:""].join("");
-  postDialog({id,title:"Post now",okLabel:"Mark as posted",
-    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"You post this one yourself. OmniSocial does not send it."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
+  const lack=missingMedia(p),canAdd=lack&&postRights(p).edit;
+  postDialog({id,title:"Post it yourself",okLabel:"Mark as posted",
+    body:postLine(p)+`<p class="sub">${goesOutByItself(p)?"This account is connected, so OmniSocial sends this post by itself. Posting it by hand too can show it twice.":"OmniSocial does not send this one."+(isConnectedAccount(p.platform,p.account)&&autoState(p.platform,p.account,p).step?" To change that: "+autoState(p.platform,p.account,p).step:"")}</p>
       <ol class="now-steps">
+        ${lack?`<li><span class="flabel">Add ${lack} first</span><p class="sub">${esc(p.platform)} does not take this post without it.</p>${canAdd?`<div class="row"><button type="button" class="btn" data-now-add>${addWords(lack)}</button></div>`:""}</li>`:""}
         <li><label class="flabel" for="now-caption">Copy the caption</label><textarea id="now-caption" readonly rows="4">${esc(effectiveVariant(p))}</textarea>
           <div class="row"><button type="button" class="ghost" data-now-copy>Copy caption</button>${p.comment?'<button type="button" class="ghost" data-now-comment>Copy first comment</button>':""}</div></li>
         ${mediaStep?`<li><span class="flabel">Get the media</span><div class="row">${mediaStep}</div>${files.map((f,i)=>f.alt?`<p class="sub">Alt text for photo ${i+1}: ${esc(f.alt)}</p>`:"").join("")}</li>`:""}
         ${OmniPostParts.optText(p)?`<li><span class="flabel">Set these in ${esc(p.platform)}</span><p class="now-opts">${esc(OmniPostParts.optText(p))}</p></li>`:""}
-        <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" href="${esc(at)}" target="_blank" rel="noopener noreferrer">Open ${esc(p.platform)}</a>`:`<span class="sub">Open ${esc(p.platform)} and paste the caption.</span>`}</div></li>
+        <li><span class="flabel">Post it</span><div class="row">${at?`<a class="ghost" data-now-go href="${esc(at)}" target="_blank" rel="noopener noreferrer">Copy and open ${esc(p.platform)}</a>`:""}<span class="sub">${at?"":"Open "+esc(p.platform)+". "}Paste the caption there.</span></div></li>
         <li><label class="flabel" for="now-link">Paste the link of the live post (optional)</label><input id="now-link" type="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(p.live_url||"")}">
           ${ahead?`<p class="hintline">This post was planned for ${esc(whenText(p))}. Marking it as posted changes its date to now.</p>`:""}</li>
       </ol>`,
     wire:dlg=>{const on=(sel,fn)=>dlg.querySelector(sel)?.addEventListener("click",fn);
+      /* The strong button is the next step: add the file, then open the platform, and only then Mark as posted */
+      const ok=dlg.querySelector('[type="submit"]'),go=dlg.querySelector("[data-now-go]"),f=dlg.querySelector("#now-link"),lead=done=>{ok.className=done?"btn":"ghost";if(go)go.className=done||canAdd?"ghost":"btn";};
+      let opened=!go&&!canAdd;const paint=()=>lead(opened||!!f.value.trim());paint();f.addEventListener("input",paint);
+      on("[data-now-go]",()=>{void copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]");opened=true;setTimeout(paint,300);});
+      on("[data-now-add]",()=>{dlg.close();editPost(id);});
       on("[data-now-copy]",()=>copyInDialog(dlg,effectiveVariant(p),"[data-now-copy]"));
       on("[data-now-comment]",()=>copyInDialog(dlg,p.comment,"[data-now-comment]"));
       on("[data-now-edit]",()=>{dlg.close();editPost(id);});
@@ -3214,7 +3238,7 @@ async function cycleStatusNow(id,next,opts){const p=posts.find(x=>x.id===id);if(
   if(["ready","posted"].includes(next)&&charCount(effectiveVariant(p))>(LIMITS[p.platform]||70000))return fixInEdit("The caption is over the "+p.platform+" limit, so it cannot be "+label+"."); /* Cycle 29 (740) */
   if(["ready","posted"].includes(next)&&charCount(p.comment||"")>Math.min(5000,LIMITS[p.platform]||5000))return fixInEdit("The first comment is over the "+p.platform+" limit, so this post cannot be "+label+"."); /* Cycle 28 (722) */
   if(next==="ready"&&goesOutByItself(p)){const miss=OmniPostParts.optMissing(p.platform,OmniPostParts.optsOf(p))[0];if(miss)return fixInEdit(miss[1]);}
-  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(await askConfirm("Mark as Ready anyway? Its time has passed, so the post is due now.",{okLabel:"Mark as Ready"})))return; /* Cycle 25 (660) */
+  if(next==="ready"&&postDueMs(p)<=Date.now()&&!(opts.approve&&!goesOutByItself(p))&&!(await askConfirm("Mark as Ready anyway? Its time has passed, so the post is due now.",{okLabel:"Mark as Ready"})))return; /* Cycle 25 (660) */
   const ahead=next==="posted"&&p.date&&(p.date>todayInTz(p.timezone)||(p.time&&postDueMs(p)>Date.now())); /* Cycle 15 (399) + Cycle 27 (692) */
   if(ahead&&team)return toast("This post is scheduled for the future and cannot be marked posted yet");
   if(ahead&&!opts.now&&!(await askConfirm("Is this post already live? It was planned for "+whenText(p)+". Its date changes to now.",{okLabel:"Mark as posted"})))return;
@@ -3286,8 +3310,8 @@ function recyclePost(id){const p=posts.find(x=>x.id===id);if(!p)return toast("Th
   if(ended)return toast("This post repeats until "+repeatDay(repeatEnd(p))+". Change the last day in Edit to go on");
   if(!target)return toast("The copy date is out of range, so no copy was created");
   if(posts.some(x=>x.id!==p.id&&x.status==="draft"&&x.platform===p.platform&&x.text===p.text&&x.date===target&&sameAccount(x.account,p.account) /* Cycle 30 (756) */))
-    return toast("This copy already exists as a draft for "+target+", so it was not created again");
-  addPostCopy(Object.assign(clonePost(p),{date:target}),"Repeat copy added as a draft for "+target);}
+    return toast("There is a copy for "+repeatDay(target)+" already");
+  addPostCopy(Object.assign(clonePost(p),{date:target}),"Copy for "+repeatDay(target)+" added as a draft");}
 /* Adds a finished copy as a personal draft, with Undo */
 function addPostCopy(copy,msg){
   Object.assign(copy,{id:uid(),order:nextOrder(),status:"draft",server_id:null,workspace_id:null,workspace_name:""});
@@ -3517,6 +3541,7 @@ async function delPostNow(id){
     if(store.set("sm-posts",posts))refreshPostViews();});}
 
 /* The calendar: month, week, day and list. Each keeps its own place in time; a new view opens on the days that were on screen. */
+let calFromMonth=false,calBestFromMonth=false; /* the day or the week was opened from the small month, so the way back goes there */
 let calOffset=0,calView=["week","day","list"].includes(appPrefs().look?.cal)?appPrefs().look.cal:"month",calWeekOffset=0,calDayOffset=0,calDates=[];
 const CAL_VIEWS={month:"Month",week:"Week",day:"Day",list:"List"};
 function setCalView(v){
@@ -3526,7 +3551,7 @@ function setCalView(v){
 /* Saves only this choice. setAppPrefs keeps the choices of a person apart from those of the workspace. */
 const saveCalPrefs=patch=>typeof setAppPrefs==="function"?setAppPrefs(patch):store.set("sm-prefs",{...appPrefs(),...patch});
 /* The view is the same choice as "Calendar opens as" in Settings */
-function pickCalView(v){saveCalPrefs({look:{...(appPrefs().look||{}),cal:v==="month"?"":v}});setCalView(v);}
+function pickCalView(v){calFromMonth=calBestFromMonth=false;saveCalPrefs({look:{...(appPrefs().look||{}),cal:v==="month"?"":v}});setCalView(v);}
 function openCalDay(ds){calView="day";showCalDate(ds);renderCal();const t=document.getElementById("cal-title");if(t.getBoundingClientRect().top<0)t.scrollIntoView({block:"center",behavior:"instant"});}
 function calMove(d){
   /* Cycle 37 (907): calendar had mein rehta hai, saal 0000-9999
@@ -3538,7 +3563,7 @@ function calMove(d){
 async function calDay(ds,time){
   /* The small month grid has no room for posts: a day with posts opens in the day view */
   const calEl=document.getElementById("cal");
-  if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p)))return openCalDay(ds);
+  if(calEl&&calView==="month"&&calEl.clientWidth<=720&&!editId&&posts.some(p=>p.date===ds&&calVisible(p))){calFromMonth=true;holdBack();return openCalDay(ds);}
   if(editId){
     if(!(await askConfirm("Write a new post for "+dayShort(ds)+"? The edit you have open is cancelled.")))return;
     cancelEdit();
@@ -3550,7 +3575,7 @@ async function calDay(ds,time){
   // Issue 60: pehle se lagi time khud nahi badalti; khali ho tab best time
   const t=document.getElementById("p-time");const usual=appPrefs().post?.time;if(time)t.value=time;else if(!t.value){if(validTime(usual))t.value=usual;else bestTime();}
   document.getElementById("p-date").value=ds;renderPreview();saveComposerDraft();
-  toast("Write a post for "+whenShort({date:ds,time:t.value}));}
+  const plan=planFor(ds);toast("Write a post for "+whenShort({date:ds,time:t.value})+(plan?". Plan: "+plan:""));}
 function openCalPost(id){postDetails(id);}
 function openQueueDay(ds){ /* Cycle 30 (758): usi din ki posts filter ho kar atin hain */
   const q=document.getElementById("q-search");if(q)q.value=ds;
@@ -3590,7 +3615,8 @@ function toggleCalBestTimes(){
   calBestTimes=!calBestTimes;
   const btn=document.getElementById("cal-best-toggle");
   if(btn)btn.setAttribute("aria-pressed",String(calBestTimes));
-  if(calBestTimes&&calView==="month"&&document.getElementById("cal").clientWidth<=720)return setCalView("week"); /* the small month has no room for them */
+  if(calBestTimes&&calView==="month"&&document.getElementById("cal").clientWidth<=720){calBestFromMonth=true;return setCalView("week");} /* the small month has no room for them */
+  if(!calBestTimes&&calBestFromMonth){calBestFromMonth=false;return setCalView("month");}
   renderCal();
 }
 function clearCalFilters(){
@@ -3709,10 +3735,10 @@ function renderCalMeta(visibleDates){
   [["cal-prev","Previous "],["cal-next","Next "]].forEach(([id,w])=>{get(id).setAttribute("aria-label",w+unit);get(id).title=w+unit;});
   const on=[val("cal-platform"),val("cal-status"),val("cal-workspace"),calBestTimes].filter(Boolean).length,fb=get("cal-filter-btn");
   fb.innerHTML=Q_ICON.filter+"<span>Filter</span>"+(on?`<b class="n">${on}</b>`:"");fb.setAttribute("aria-label",on?"Filter, "+on+" on":"Filter");
-  get("cal-workspace").hidden=!teams;
+  get("cal-workspace").hidden=!teams;get("cal-best-toggle").textContent=calBestTimes?"Hide best times":"Show best times";
   const dateSet=new Set(calDates),here=posts.filter(p=>p.date&&dateSet.has(p.date)),inView=here.filter(calVisible),count=s=>inView.filter(p=>p.status===s).length;
   const hasFilter=Boolean(val("cal-workspace")||val("cal-platform")||val("cal-status")),noDate=posts.filter(p=>!p.date&&calVisible(p)),undated=noDate.slice(0,18);
-  get("cal-summary").innerHTML=(inView.length?`<strong>${plural(inView.length,"post","posts")}</strong>`+["ready","review","draft","posted"].filter(count).map(s=>`<span class="cal-key cal-state-${s}">${count(s)} ${STATUS_LABEL[s]}</span>`).join("")
+  get("cal-summary").innerHTML=(inView.length?`<strong>${plural(inView.length,"post","posts")}</strong>`+["ready","review","draft","posted"].filter(count).map(s=>`<span class="cal-key cal-state-${s}">${count(s)} ${STATUS_LABEL[s]}</span>`).join("")+(inView.some(isOverduePost)?`<span class="cal-key is-late">${inView.filter(isOverduePost).length} Overdue</span>`:"")
       :`<span>${here.length?"No post here matches the filters":"Nothing is planned here. Press "+(calView==="day"?"an hour":"a day")+" to write a post for it"}</span>`)
     +(noDate.length?`<span>${noDate.length} without a date</span>`:"")
     +(hasFilter?'<button type="button" class="plain cal-sum-clear" data-act="clearCalFilters" data-ev="click">Clear filters</button>':"");
@@ -3737,7 +3763,7 @@ function calPostHTML(p,big){
 }
 function calCell(ds,d){
   const list=calPosts(ds),today=ds===karachiDate(),max=calView==="week"?8:3,best=calBestHintFor(ds); /* Cycle 23 (614) */
-  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,4).map(p=>`<i class="cal-state-${esc(p.status||"draft")}"></i>`).join("")}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}","${escArg(best.own||"")}"]' title="${esc(best.why)}" aria-label="${esc("Good time for "+best.label+". "+best.why+". Write a post")}">${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
+  return `<div class="day${today?" today":""}${ds<karachiDate()?" past":""}${list.length?" has-posts":""}" data-date="${ds}"><button type="button" class="daybtn" aria-label="${esc(dayShort(ds))}, ${plural(list.length,"post","posts")}. Write a post" data-act="calDay" data-ev="click" data-args='["${escArg(ds)}"]'><span class="dnum">${d}</span><span class="dow">${esc(dayShort(ds).slice(0,3))}</span><span class="cal-add">${Q_ICON.plus}</span></button>${list.length?`<span class="cal-dots" aria-hidden="true">${list.slice(0,2).map(p=>`<i class="cal-state-${esc(p.status||"draft")}${isOverduePost(p)?" is-late":""}">${platIcon(p.platform)}</i>`).join("")}${list.length>2?`<b>+${list.length-2}</b>`:""}</span>`:ds>=karachiDate()&&planFor(ds)?`<span class="cal-plan">${esc(planFor(ds))}</span>`:""}${best?`<button type="button" class="cal-best-hint" data-act="calBestDay" data-ev="click" data-args='["${escArg(ds)}","${escArg(best.platform)}","${escArg(best.time)}","${escArg(best.own||"")}"]' title="${esc(best.why)}" aria-label="${esc("Good time for "+best.label+". "+best.why+". Write a post")}">${esc(best.label)}</button>`:""}${list.slice(0,max).map(p=>calPostHTML(p)).join("")}${list.length>max?`<button type="button" class="cal-more" data-act="openCalDay" data-ev="click" data-args='["${escArg(ds)}"]'>${list.length-max} more</button>`:""}</div>`;
 }
 const calWeekStart=ds=>addDaysISO(ds,-((new Date(ds+"T12:00:00Z").getUTCDay()-weekStartDay()+7)%7));
 /* One day by the hour, with the week above it: press an hour to write a post for it, or drop a post on an hour or on another day */
@@ -3754,10 +3780,14 @@ function calDayHTML(ds){
 function calListHTML(dates){
   const days=dates.map(ds=>[ds,calPosts(ds)]).filter(x=>x[1].length);
   if(!days.length)return `<div class="empty"><b>${posts.some(p=>dates.includes(p.date))?"No post matches the filters":"Nothing planned this month"}</b> Every planned post is listed here with its picture and time.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args='["composer"]'>Write a post</button></div></div>`;
-  return days.map(([ds,list])=>{const name=dayLabel(ds,homeTz(),true),near=/^To/.test(name);
-    return `<div class="cal-agenda" data-date="${ds}"><h3>${esc(near?name:dayShort(ds))}${near?`<span>${esc(dayShort(ds))}</span>`:""}</h3><div class="cal-agenda-list">${list.map(p=>calPostHTML(p,true)).join("")}</div></div>`;}).join("");
+  const one=([ds,list])=>{const name=dayLabel(ds,homeTz(),true),near=/^To/.test(name);
+    return `<div class="cal-agenda" data-date="${ds}"><h3>${esc(near?name:dayShort(ds))}${near?`<span>${esc(dayShort(ds))}</span>`:""}</h3><div class="cal-agenda-list">${list.map(p=>calPostHTML(p,true)).join("")}</div></div>`;};
+  /* The list starts at today; what is behind it folds away */
+  const past=days.filter(x=>x[0]<karachiDate()),rest=days.slice(past.length),n=past.reduce((s,x)=>s+x[1].length,0);
+  return past.length&&rest.length?`<details class="cal-earlier"><summary>${plural(n,"earlier post","earlier posts")}</summary>${past.map(one).join("")}</details>`+rest.map(one).join(""):days.map(one).join("");
 }
 function renderCal(){
+  readHandOnly();
   ensureCalendarControls();
   const cal=document.getElementById("cal");Object.keys(CAL_VIEWS).forEach(v=>cal.classList.toggle(v,calView===v));document.getElementById("cal-best-toggle").hidden=calView==="list";
   // Cycle 7 (147): calendar bhi brand/team wise filter hota hai
@@ -3922,10 +3952,12 @@ async function printCalPlan(){
   const title=document.title,done=()=>{copy.remove();document.title=title;document.documentElement.classList.remove("an-printing");removeEventListener("afterprint",done);};
   document.title=plan.name+" "+plan.when;document.documentElement.classList.add("an-printing");addEventListener("afterprint",done);window.print();}
 /* Weekly plan: what kind of post belongs to which day. Kept with the settings, so it is in the backup. */
-const weekPlan=()=>{const own=appPrefs().weekPlan;return weekOrder(WEEK.map(([d,t],i)=>[d,typeof(own||{})[i]==="string"?own[i]:t,i]));};
-function renderWeekPlan(){document.getElementById("week").innerHTML=weekPlan().map(([d,t,i])=>`<label class="cal-week-row"><span>${esc(d)}</span><input type="text" maxlength="120" value="${esc(t)}" placeholder="No post on this day" data-act="saveWeekPlan" data-ev="change" data-args='[${i},"$value"]'></label>`).join("");}
-function saveWeekPlan(i,v){const was=appPrefs().weekPlan,own={...(was||{})};own[i]=String(v||"").trim();
-  if(saveCalPrefs({weekPlan:own}))toast("Weekly plan saved",()=>{saveCalPrefs({weekPlan:was});renderWeekPlan();});}
+const weekPlan=()=>{const own=appPrefs().weekPlan||{};return weekOrder(WEEK.map(([d,t],i)=>[d,typeof own[i]==="string"?own[i]:"",i,t]));};
+/* The plan of one day. It shows on empty days, and in the message when a post is written from the calendar. */
+const planFor=ds=>{const t=(appPrefs().weekPlan||{})[(new Date(ds+"T12:00:00Z").getUTCDay()+6)%7];return typeof t==="string"?t.trim():"";};
+function renderWeekPlan(){document.getElementById("week").innerHTML=weekPlan().map(([d,t,i,eg])=>`<label class="cal-week-row"><span>${esc(d)}</span><textarea rows="1" maxlength="120" placeholder="${esc(eg)}" data-act="saveWeekPlan" data-ev="change" data-args='[${i},"$value"]'>${esc(t)}</textarea></label>`).join("");}
+function saveWeekPlan(i,v){const was=appPrefs().weekPlan,own={...(was||{})};own[i]=String(v||"").replace(/\s+/g," ").trim();
+  if(saveCalPrefs({weekPlan:own})){renderCal();toast("Weekly plan saved",()=>{saveCalPrefs({weekPlan:was});renderWeekPlan();renderCal();});}}
 function saveNote(i){
   const el=document.getElementById("acc-note"),err=document.getElementById("acc-note-error");if(!el||!PLATFORMS[i])return;
   const text=el.value.replace(/\s+/g," ").trim(),old=notes[i],put=v=>{if(v)notes[i]=v;else delete notes[i];return store.set("sm-notes",notes);};
@@ -3991,19 +4023,11 @@ function openAccAdd(){
 }
 const accRow=(p,i)=>({p,i,plat:basePlatform(p.name),ph:isPlaceholderHandle(p.user)});
 const accReal=r=>{const st=typeof connStatus==="function"?connStatus({platform:r.plat,handle:r.p.user}):(isConnectedAccount(r.plat,r.p.user)?"connected":"disconnected");return st==="pending"?"disconnected":st;};
-/* Demo view: until a real account is connected, 10 platforms show as connected so the page can be judged. Nothing is saved. */
-let accDemo=null;
-const accDemoSet=()=>{const seen=new Set(),ids=new Set();PLATFORMS.forEach((p,i)=>{const b=basePlatform(p.name);if(ids.size<10&&!seen.has(b)){seen.add(b);ids.add(i);}});return ids;};
-const accDemoOn=()=>PLATFORMS.length>0&&(accDemo===null?!!window.OmniDemoData?.active():accDemo)&&!(backend.token&&(connLoad!=="ok"||connections.length))&&!PLATFORMS.some((p,i)=>accReal(accRow(p,i))==="connected");
-const accState=r=>{const st=accReal(r);return st==="disconnected"&&accDemoOn()&&accDemoSet().has(r.i)?"connected":st;};
-function toggleAccDemo(){accDemo=accDemoOn()?false:true;renderAccounts();}
-/* A row that is only connected in the demo says so everywhere, so this page never disagrees with Compose or Today. */
-const accIsDemo=r=>r.st==="connected"&&accReal(r)!=="connected";
 /* "Marked as used" is the user's own note. Only the server can say Connected, after it checked with the platform. */
 const accLive=()=>!!(backend&&backend.token);
 const accMarked=r=>isConnectedAccount(r.plat,r.p.user)&&!connFor(r.plat,r.p.user)&&(!accLive()||connHow(r.plat).kind==="manual");
 const accountWord=(platform,handle)=>isConnectedAccount(platform,handle)?(connFor(platform,handle)?"connected":"marked as used"):"";
-const accSt=r=>accMarked(r)?"marked":accIsDemo({...r,st:accState(r)})?"demo":accReal(r);
+const accSt=r=>accMarked(r)?"marked":accReal(r);
 function playAccAnim(){const el=document.getElementById("acc-list");if(!el)return;el.classList.remove("acc-anim");void el.offsetWidth;el.classList.add("acc-anim");setTimeout(()=>el.classList.remove("acc-anim"),1000);}
 
 /* ---- The Accounts page: one table of the listed accounts and of what the server has connected ---- */
@@ -4013,7 +4037,7 @@ const srvDay=(s,time)=>{const d=new Date(srvTime(s));if(isNaN(d))return "";
   return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(d.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})+(time?", "+clockText(String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")):"");};
 /* What the last reading of the connections said: "" never asked, "loading", "ok" or "failed". */
 let connLoad="",connFail="",accPlat="",accShow="";
-const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],demo:["hollow","Demo"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
+const ACC_ST={connected:["posted","Connected"],reconnect_needed:["late","Needs a new login"],expired:["late","Expired"],marked:["","Marked as used"],disconnected:["hollow","Not connected"],loading:["hollow","Checking"],failed:["hollow","Not known"]};
 const accStatus=st=>{const [c,t]=ACC_ST[st]||ACC_ST.disconnected;return `<span class="v-status ${c}">${t}</span>`;};
 const ACC_TYPE={"Facebook Page":"Page","LinkedIn Page":"Page","Facebook Group":"Group","YouTube":"Channel","Telegram Channel":"Channel","Discord":"Channel","Slack":"Channel","Twitch":"Channel","Kick":"Channel","Google Business Profile":"Place","WhatsApp Business":"Number","WordPress":"Site","Tumblr":"Blog","Hashnode":"Blog","Listmonk":"Newsletter","Instagram Standalone":"Professional","TikTok Business":"Professional"};
 /* Only a professional Instagram account can be connected, so a connected one is one. */
@@ -4048,11 +4072,11 @@ function accRows(){
   rows.forEach(r=>{
     r.c=accLive()?connFor(r.plat,r.p.user)||null:null;r.login=accLogin(r.c);r.st=accSt(r);
     if(r.c&&r.login.over)r.st="expired";
-    else if(!r.c&&accLive()&&connLoad!=="ok"&&(r.st==="disconnected"||r.st==="demo")&&!connManual(r.plat))r.st=connLoad==="failed"?"failed":"loading";
+    else if(!r.c&&accLive()&&connLoad!=="ok"&&r.st==="disconnected"&&!connManual(r.plat))r.st=connLoad==="failed"?"failed":"loading";
     r.bad=r.st==="expired"||r.st==="reconnect_needed";
     r.needs=r.ph||r.bad||!!(r.login&&r.login.renew)||!!(r.c&&r.c.sync&&r.c.sync.on&&r.c.sync.problem);
   });
-  const rank={expired:0,reconnect_needed:0,connected:1,marked:2,demo:3};
+  const rank={expired:0,reconnect_needed:0,connected:1,marked:2};
   return rows.map((r,n)=>[r,n]).sort((a,b)=>(rank[a[0].st]??4)-(rank[b[0].st]??4)||a[1]-b[1]).map(x=>x[0]);
 }
 const accMayConnect=()=>{const o=connOpts();return !o||o.can;};
@@ -4071,10 +4095,10 @@ function accSyncHtml(r,big){
 function accRowHtml(r,groups){
   const {p,i,plat,ph,st,c,extra}=r,{title,rest,sub}=accNames(r),manual=connManual(plat),mine=extra?[]:groups.filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=extra?"":String(notes[i]||"");
   const more=[sub,...mine,note].filter(Boolean).join(" · "),short=[rest||plat,...mine,note].filter(Boolean).join(" · "),who=esc(plat+" "+p.user),key=extra?"c"+numId(c.id):i;
-  const how=st==="connected"?(connAuto(c).can?"Posts go out on their own":"You post by hand"):st==="demo"?"Not connected":(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
+  const how=st==="connected"?(connAuto(c).can?"Posts go out on their own":"You post by hand"):(st==="marked"||st==="disconnected")&&!ph?"You post by hand":"";
   const act=(label,fn,args)=>`<button type="button" class="ghost small" data-act="${fn}" data-ev="click" data-args='${args}' aria-label="${label}: ${who}">${label}</button>`;
   const quick=extra?act("Add to my list","addConnToList",`[${numId(c.id)}]`):ph?act("Add handle","editAccount",`[${i}]`)
-    :st==="disconnected"||st==="demo"?manual?act("Mark as used","markAccount",`[${i},true]`):act("Connect","connectAccount",`[${i}]`):"";
+    :st==="disconnected"?manual?act("Mark as used","markAccount",`[${i},true]`):act("Connect","connectAccount",`[${i}]`):"";
   const items=[];
   if(!extra&&profileUrl(p))items.push(["Open profile","openAccountProfile",`[${i}]`]);
   if(!extra)items.push([ph?"Add the handle":"Edit name and handle","editAccount",`[${i}]`],[note?"Edit the note":"Add a note","noteAccount",`[${i}]`],["Account groups","groupAccount",`[${i}]`],["Numbers and follower log","openAccountNumbers",`[${i}]`]);
@@ -4121,15 +4145,13 @@ function paintAccounts(){
     :plural(all.length,"account","accounts")+" on "+plural(new Set(all.map(r=>accFamily(r.plat))).size,"platform","platforms")
       +[waiting?"":on?on+" connected":"none connected yet",bad?bad+" to log in again":"",ph?ph+" without a handle":""].filter(Boolean).map((t,k)=>(k?", ":": ")+t).join("")+"."
       +(window._lastPublish?" Last post went out "+srvDay(window._lastPublish,true)+".":"");
-  const bar=document.getElementById("acc-demo");
-  if(bar){bar.hidden=!accDemoOn();bar.innerHTML=accDemoOn()?'<span><b>Example view.</b> Accounts with the word Demo are not connected, and nothing is saved.</span><button type="button" class="ghost small v-quiet" data-act="toggleAccDemo" data-ev="click">Exit demo</button>':"";}
   paintConnNotice();paintAccPlats(all);
   const show=document.getElementById("acc-show");
   if(show)show.innerHTML=[["","All"],["connected","Connected"],["attention","Needs attention"+(need?` <span class="n" data-alive="count" data-alive-key="acc-attention">${need}</span>`:"")]].map(([v,t])=>`<button type="button" class="chipbtn" aria-pressed="${accShow===v}" data-fkey="acc-show-${v}" data-act="setAccShow" data-ev="click" data-args='["${v}"]'>${t}</button>`).join("");
   const rows=all.filter(r=>{const info=PLATFORM_DEFS.find(x=>x.name===r.plat)||{};
     return (!q||searchFold([r.p.name,r.p.user,r.extra?"":notes[r.i]||"",(ACC_ST[r.st]||[])[1],accType(r),r.c?r.c.provider:"",info.hint||"",info.mcp||"",...groups.filter(g=>g.accounts.includes(accGroupId(r.p))).map(g=>g.name)].join(" ")).includes(q)) /* Cycle 18 (492) + Cycle 32 (811) */
       &&(!accPlat||accFamily(r.plat)===accPlat)&&(!kind||(ACC_KINDS[kind]||[]).includes(r.plat))
-      &&(!accShow||(accShow==="connected"?r.st==="connected"||r.st==="demo":r.needs));});
+      &&(!accShow||(accShow==="connected"?r.st==="connected":r.needs));});
   setCount("acc-count",rows.length===all.length?"":rows.length+" of "+all.length+" shown");
   const all1='<button type="button" class="ghost" data-act="clearAccFilters" data-ev="click">Show all accounts</button>';
   const none=!all.length?'<div class="empty"><b>No accounts yet</b><p>Each account you add gets its own row here, with its login and its numbers.</p><button type="button" class="ghost" data-act="openAccAdd" data-ev="click">Add handles by hand</button></div>'
@@ -4340,7 +4362,7 @@ function paintAccPop(){
       <div class="acc-pop-a"><button type="submit" class="btn">Save</button>${go("closeAccPop","","Cancel")}</div></form>`;
   }else{
     const c=r.c,live=accLive(),manual=connManual(plat),off=!c&&r.st!=="marked",url=profileUrl(p),home=accHome(p,plat),mine=accGroups().filter(g=>g.accounts.includes(accGroupId(p))).map(g=>g.name),note=String(notes[st.i]||"");
-    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="demo"?"The Demo label is only an example. This account is not connected.":r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
+    const facts=[["Status",accStatus(r.st)+`<small>${c?r.bad?"Posts for it wait until you renew the login":connAuto(c).can?"Posts go out on their own":["You post by hand",connAuto(c).step].filter(Boolean).join(". "):r.st==="loading"||r.st==="failed"?"":"You post by hand"}</small>`],["Type",accType(r)],
       c?["Login",accLoginHtml(r)+(c.connected_at?`<small>Since ${srvDay(c.connected_at)}</small>`:"")]:null,c?["Posts and numbers",accSyncHtml(r,true)]:null,
       mine.length?["Groups",esc(mine.join(", "))]:null,note?["Note",esc(note)]:null].filter(Boolean);
     const acts=c?(accMayConnect()?go("disconnectAccount",numId(c.id),"Disconnect"):"")
@@ -4955,8 +4977,8 @@ function takeRoster(rows){
 }
 async function loadWorkspaces(quiet){
   if(!backend.token){workspaces=[];renderComposerWorkspace();return workspaces;}
-  const d=await beFetch("/api/workspaces",quiet?{quietRead:true}:{});
-  workspaces=d.workspaces||[];teamInfo.people=d.assignment_members||[];
+  const d=await beFetch("/api/workspaces",quiet?{quietRead:true}:{}),had=workspaces.find(w=>w.id===workspaceId);
+  workspaces=d.workspaces||[];if(had&&!workspaces.some(w=>w.id===had.id))setTimeout(()=>toast("You no longer have access to "+teamName(had)),0);teamInfo.people=d.assignment_members||[];
   let saved=null;try{saved=+localStorage.getItem("sm-workspace-id")||null}catch(e){}
   if(!workspaces.some(w=>w.id===workspaceId))
     workspaceId=workspaces.some(w=>w.id===saved)?saved:(workspaces[0]?workspaces[0].id:null);
@@ -5079,7 +5101,7 @@ async function loadPublishQueue(){
       <span class="badge ${q.state==="published"?"posted":q.state==="failed"||q.verification_required?"due":"ready"}">${q.verification_required?"Not confirmed":label[q.state]||esc(q.state)}</span></div>
       <div class="text">${esc(sliceChars(String(q.text||""),120))}</div>
       ${q.detail?`<div class="desc">${esc(check?check.detail(q):q.detail)}</div>`:""}</div>
-      ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post now</button></div>`:""}</div>`).join("")
+      ${q.verification_required?`<div class="acts">${check?check.rowButton(q):""}</div>`:check?.canRetry(q)?`<div class="acts"><button type="button" class="plain" data-act="retryPublish" data-ev="click" data-args='[${serverId(q.post_id)},"$this"]'>Requeue</button></div>`:q.state==="copy_paste"&&handPost(q)?`<div class="acts"><button type="button" class="ghost" data-act="postNow" data-ev="click" data-args='[${handPost(q)}]'>Post it yourself</button></div>`:""}</div>`).join("")
       :'<div class="empty"><b>Nothing has gone out by itself yet.</b> The result of each post shows here.</div>';
   }catch(e){
     if(seq!==loadSeq.queue)return;
@@ -5129,10 +5151,13 @@ async function createWorkspaceInner(){
     await loadTeam();await loadConnections();toast("Online team created: "+name);
   }catch(e){toast("Could not create: "+e.message);}
 }
-function inviteLinkFor(wsId,token){
+/* The part after # never reaches a web server. It tells the person which team, which role and which email, before they log in. */
+function inviteLinkFor(wsId,token,inv){
+  const about=inv?{team:teamInfo.id===+wsId?teamInfo.name:"",by:myName(),role:inv.role,email:inv.email}:{};
   return location.origin+location.pathname+"#team?invite_ws="+encodeURIComponent(wsId)
     +"&invite_token="+encodeURIComponent(token)
-    +(backend.url?"&be="+encodeURIComponent(backend.url):"");
+    +(backend.url?"&be="+encodeURIComponent(backend.url):"")
+    +Object.entries(about).map(([k,v])=>v?"&"+k+"="+encodeURIComponent(v):"").join("");
 }
 function pendingInvites(){
   try{const v=JSON.parse(localStorage.getItem("sm-pending-invites")||"[]");
@@ -5154,7 +5179,7 @@ const inviteFor=email=>pendingInvites().find(x=>String(x.workspace_id)===String(
 function copyPendingInvite(email){
   const inv=inviteFor(email);
   if(!inv)return toast("This link was made in another browser. Make a new link instead");
-  copyText(inviteLinkFor(inv.workspace_id,inv.token),"Invite link copied");
+  copyText(inviteLinkFor(inv.workspace_id,inv.token,inv),"Invite link copied");
 }
 async function inviteMember(btn){return withBusy(btn,()=>inviteMemberInner());}
 /* No email goes out: the server makes a link and the user sends it. m is a pending invite whose link is replaced. */
@@ -5179,7 +5204,9 @@ async function acceptInviteInner(){
   if(!/^\d+$/.test(wsId))return toast("Enter the team number using numbers only");
   const token=document.getElementById("team-accept-token").value.trim();
   if(!wsId||!token)return toast("Enter both the team number and token");
-  if(!backend.token){openSettings(true);return toast("Log in with the email that was invited. This page brings you back to the invite");}
+  if(!backend.token){ /* the invite waits until they are in */
+    if(window.OmniTeam?.savedInvite()?.token!==token)try{sessionStorage.setItem("sm-team-invite",JSON.stringify({ws:wsId,token,be:""}));}catch(e){}
+    document.getElementById("tm-join-dlg").close();return OmniAuth.open("signup");}
   try{const d=await beFetch("/api/workspaces/"+wsId+"/accept",{method:"POST",body:JSON.stringify({token:token})});
     workspaceId=+wsId;try{localStorage.setItem("sm-workspace-id",String(workspaceId))}catch(e){}
     document.getElementById("team-accept-token").value="";document.getElementById("team-accept-ws").value="";
@@ -5229,7 +5256,7 @@ function openSidePanel(title,html,opts={}){
     const held=[...document.body.children].filter(el=>el!==wrap&&!el.inert&&!["SCRIPT","DIALOG"].includes(el.tagName)&&!["toast","dp-pop"].includes(el.id));
     held.forEach(el=>{el.inert=true;});document.body.classList.add("side-open");
     wrap.addEventListener("click",e=>{if(e.target.closest("[data-side-close]"))closeSidePanel();});
-    wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();closeSidePanel();}});
+    wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented&&!wrap.querySelector(".more-menu:not([hidden])")){e.preventDefault();e.stopPropagation();closeSidePanel();}});
     wrap.addEventListener("input",()=>{if(sidePanel)sidePanel.touched=true;});
     sidePanel={wrap,held,from,page:currentSection,fkey:from&&from.dataset?from.dataset.fkey||"":""};
   }
@@ -5258,7 +5285,8 @@ const OUT_GAP="[what you noticed]";
 const OUT_ASK="Hello {name},\n\nDid you have time to look at the proposal for {brand}? I can change it if something does not fit.\n\nWhat would you like to do?";
 const outShort=ds=>{if(!validDate(ds))return"";const d=new Date(ds+"T00:00:00Z"),y=ds.slice(0,4)!==karachiDate().slice(0,4);return d.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(y?{year:"numeric"}:{}),timeZone:"UTC"});};
 const outOn=ds=>{const t=karachiDate();return ds===t?"today":ds===addDaysISO(t,1)?"tomorrow":"on "+outShort(ds);};
-const outMoney=o=>Number(o.dealValue)>0?(o.currency?o.currency+" ":"")+Number(o.dealValue).toLocaleString("en",{maximumFractionDigits:2}):"";
+/* Written like in Contacts: $1,200 */
+const outMoney=o=>{const n=Number(o.dealValue),d=Number.isInteger(n)?0:2;return n>0?n.toLocaleString("en-US",/^[A-Z]{3}$/.test(o.currency||"")?{style:"currency",currency:o.currency,minimumFractionDigits:d,maximumFractionDigits:d}:{maximumFractionDigits:2}):"";};
 const outCurrency=()=>{const c=String(appPrefs().crm?.currency||"").toUpperCase();return OUT_MONEY.includes(c)?c:"USD";};
 function outFill(text,o){
   const issue=String(o.website_issue||"").trim().replace(/[.!?\s]+$/,"");
@@ -5299,7 +5327,7 @@ function outMany(ids,fn,msg){
   const back=()=>before.forEach((was,id)=>{const o=outById(id);if(o)outRestore(o,was);});
   if(!before.size){toast(msg(0,left));return 0;}
   if(!store.set("sm-outreach",outreach)){back();return 0;}
-  outPicked.clear();outPaint();
+  outPicked.clear();outPicking=false;outPaint();
   toast(msg(before.size,left),()=>{back();if(store.set("sm-outreach",outreach))outPaint();});
   return before.size;
 }
@@ -5364,10 +5392,10 @@ function outNextButton(o){
   if(st==="waiting"){const step=outStep(o);
     if(step&&isDue(o))return["Write "+OUT_STEPS[step].toLowerCase(),"openOutreach",'"msg"'];
     if(!step&&daysSince(outSentOn(o,outAt(o)))>=7)return["Close it","openOutreach",'"lost"'];
-    return["They replied","openOutreach",'"reply"'];}
+    return["Add reply","openOutreach",'"reply"'];}
   if(st==="replied")return["Choose next step","openOutreach",'"reply"'];
   if(st==="interested")return["Plan a call","openOutreach",'"call"'];
-  if(st==="call")return["Call done","openOutreach",'"calldone"'];
+  if(st==="call")return["Log the call","openOutreach",'"calldone"'];
   if(st==="proposal")return isDue(o)?["Ask them","openOutreach",'"ask"']:["Won or lost","openOutreach",'"result"'];
   if(st==="won")return outContact(o)?["Open contact","openOutreachContact",""]:["Add to Contacts","moveOutreachToContacts",""];
   return["Write again","restartOutreach",""];
@@ -5405,11 +5433,11 @@ const OUT_NEW_KEYS=["brand","issue","mode","date","from","person","profile","ema
 }));
 
 /* ---- Page: head, numbers, list ---- */
-const outPicked=new Set();
+const outPicked=new Set();let outPicking=false;
 function paintOutreachTools(){
   const sec=document.getElementById("s-outreach"),menu=document.getElementById("o-menu");if(!sec||!menu||menu.childElementCount)return;
   menu.innerHTML=kebabMenu("More for Brand outreach",[["Paste a list","openOutreachAdd",'["paste"]'],["Add from Contacts","openOutreachAdd",'["contacts"]'],["Import a CSV file","openOutreachAdd",'["csv"]'],
-    ["Export CSV","exportCSV",'["outreach"]'],["Messages and follow-up days","openOutreachTemplates","[]"]]);
+    ["Export CSV","exportCSV",'["outreach"]'],["Select brands","startOutreachPicks","[]"],["Messages and follow-up days","openOutreachTemplates","[]"]]);
   document.getElementById("outreach-list").insertAdjacentHTML("afterend",'<div id="o-bulk" class="out-bulk" role="group" aria-label="Selected brands" hidden></div><details id="outreach-opt-outs" hidden></details>');
 }
 function toggleOutreachFilters(btn){const box=document.getElementById("o-filters"),open=!box.classList.contains("is-open");box.classList.toggle("is-open",open);btn.setAttribute("aria-expanded",String(open));}
@@ -5433,9 +5461,9 @@ function outreachHTML(o){
   const at=outAt(o),more=(o.more_dates||{})[at],on=o.stage==="call"?o.call_on:o.stage==="proposal"?o.proposal_on:o.status==="followup2"?more:"";
   const word=OUT_STAGES[o.stage]||(on&&OUT_STEPS[at])||OUT_LABEL[o.status]||o.status;
   return `<div class="item">${avaChip(o.brand)}<div class="main">
-    <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
+    <div class="meta"><span>${o.from?esc(o.from)+(o.status==="todo"?"":" sent"):"account not set"}</span><span>${o.status==="todo"?"Added":dm?"DM":"Message"}: ${esc(outShort(o.date)||o.date)}</span><span>${days===0?"today":plural(days,"day ago","days ago")}</span>
     <span class="badge ${badgeCls}">${esc(word)}</span>
-    ${o.status==="todo"?"":`<span>${esc(word)}: ${esc(on||o.statusDate||o.date)}</span>`}
+    ${o.status==="todo"||(on||o.statusDate||o.date)===o.date?"":`<span>on ${esc(outShort(on||o.statusDate)||on||o.statusDate)}</span>`}
     ${due?`<span class="badge due">${due}</span>`:""}</div>
     <div class="text">${esc(o.brand)}</div>
     ${o.website_issue?`<div class="desc mt2">Website issue: ${esc(o.website_issue)}</div>`:""}
@@ -5446,13 +5474,14 @@ function outreachHTML(o){
     ${kebabMenu(o.brand+": more actions",[["Open brand","openOutreach","["+numId(o.id)+"]"],["Change the message date","editOutreachDate","["+numId(o.id)+"]"],["Add note","editOutreachNote","["+numId(o.id)+"]"],["Delete","delOutreach","["+numId(o.id)+"]",true]])}</div></div>`;
 }
 function outStatusSelect(o){
+  const at=o.stage!=="lost"&&OUT_STAGES[o.stage];
   return `<select aria-label="${esc(o.brand)} status" data-fkey="out-status-${numId(o.id)}" data-act="setOutreachStatus" data-ev="change" data-args='[${numId(o.id)},"$value"]' class="wauto">
-      ${(o.status==="todo"?["todo",...OUT_ORDER]:OUT_ORDER).map(k=>`<option value="${k}"${o.status===k?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}
+      ${(o.status==="todo"?["todo",...OUT_ORDER]:OUT_ORDER).map(k=>`<option value="${k}"${o.status===k&&!at?" selected":""}>${OUT_LABEL[k]}</option>`).join("")}${at?`<option value="${o.stage}" selected>${OUT_STAGES[o.stage]}</option>`:""}
     </select>`;}
 function outreachRowHTML(o,drafts){
   const id=numId(o.id),st=outState(o),next=outNextButton(o),due=outGroup(o)==="due",on=outreachDueDate(o),late=due&&!!on&&on<karachiDate(),money=outMoney(o),picked=outPicked.has(o.id);
   const who=[o.person,o.from&&st!=="todo"?"from "+o.from:"",withWhom("out",id)].filter(Boolean).join(", ");
-  const menu=[...(st==="waiting"&&next[2]!=='"reply"'?[["They replied","openOutreach","["+id+',"reply"]']]:[]),...(["stopped","won","lost","replied"].includes(st)?[]:[["Move the date","moveOutreachDate","["+id+"]"]]),
+  const menu=[...(st==="waiting"&&next[2]!=='"reply"'?[["Add reply","openOutreach","["+id+',"reply"]']]:[]),...(["stopped","won","lost","replied"].includes(st)?[]:[["Move the date","moveOutreachDate","["+id+"]"]]),
     ["Edit details","openOutreach","["+id+',"details"]'],["Give to someone","choosePerson",'["out",'+id+"]"],...(outProfile(o)?[["Open profile","openOutreachProfile","["+id+"]"]]:[]),
     ...(o.archived?[]:[["Archive","archiveOutreach","["+id+"]"]]),[st==="stopped"?"Allow contact again":"Do not contact",st==="stopped"?"allowOutreach":"stopOutreach","["+id+"]"],["Delete","delOutreach","["+id+"]",true]];
   return `<div class="item out-row${picked?" is-picked":""}" data-out-id="${id}">
@@ -5464,7 +5493,7 @@ function outreachRowHTML(o,drafts){
     <div class="acts">${next?`<button type="button" class="ghost out-do${due?" is-due":""}" data-fkey="out-next-${id}" aria-label="${esc(next[0]+": "+o.brand)}" data-act="${next[1]}" data-ev="click" data-args='[${id}${next[2]?","+next[2]:""}]'>${esc(next[0])}</button>`:""}
     ${kebabMenu(o.brand+": more actions",menu)}</div></div>`;
 }
-const OUT_FILTERS=[["","All brands",o=>!o.archived],["due","Due now",o=>!o.archived&&outGroup(o)==="due"],["todo","To write",o=>!o.archived&&outState(o)==="todo"],["waiting","Waiting for an answer",o=>!o.archived&&outState(o)==="waiting"],
+const OUT_FILTERS=[["","All brands",o=>!o.archived],["due","Due now",o=>!o.archived&&outGroup(o)==="due"],["todo","To write",o=>!o.archived&&outGroup(o)==="todo"],["waiting","Waiting for an answer",o=>!o.archived&&outGroup(o)==="waiting"],
   ["sent","First message sent",o=>!o.archived&&o.status==="sent"],["followup","Follow-up 1 sent",o=>!o.archived&&o.status==="followup"],["followup2","Follow-up 2 or later",o=>!o.archived&&o.status==="followup2"],["replied","Replied",o=>!o.archived&&o.status==="replied"],
   ["interested","Interested",o=>!o.archived&&outState(o)==="interested"],["not_now","Not now",o=>!o.archived&&outState(o)==="later"],["call","Call planned",o=>!o.archived&&outState(o)==="call"],["proposal","Proposal sent",o=>!o.archived&&outState(o)==="proposal"],
   ["won","Won",o=>!o.archived&&outState(o)==="won"],["closed","Closed",o=>!o.archived&&outState(o)==="lost"],["contacts","In Contacts",o=>!o.archived&&!!outContact(o)],["stopped","Do not contact",o=>!o.archived&&outStopped(o.brand)],["archived","Archived",o=>!!o.archived]];
@@ -5479,7 +5508,7 @@ function renderOutreach(){
   fEl.innerHTML=OUT_FILTERS.map(([v,name,ok])=>[v,name,v?outreach.filter(ok).length:0]).filter(([v,,n])=>!v||n||v===f||v==="due").map(([v,name,n])=>`<option value="${v}">${name}${v?" ("+n+")":""}</option>`).join("");
   fEl.value=OUT_FILTERS.some(x=>x[0]===f)?f:"";
   const match=(OUT_FILTERS.find(x=>x[0]===fEl.value)||OUT_FILTERS[0])[2];
-  const text=o=>searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",outWord(o),OUT_OUTCOMES[o.outcome]||"",o.date||"",o.statusDate||"",o.person,o.email,o.phone,o.website,o.profile_url,o.lost_why,outMoney(o)].filter(Boolean).join(" "));
+  const text=o=>searchFold([o.website_issue,o.note,o.reply,o.next_action,OUT_LABEL[o.status]||"",outWord(o),OUT_OUTCOMES[o.outcome]||"",o.date||"",o.statusDate||"",o.person,o.email,o.phone,o.website,o.profile_url,o.lost_why,outMoney(o),o.dealValue?o.currency:""].filter(Boolean).join(" "));
   /* Cycle 16 (442): search covers every text field */
   const list=outreach.filter(o=>match(o)&&(!q||searchFold(o.brand).replace(/^@+/,"").includes(q)||searchFold(String(o.from||"")).includes(q)||text(o).includes(q)));
   const plain=o=>o.brand.replace(/^@/,""),day=new Map(list.map(o=>[o,outreachDueDate(o)||"9999"]));
@@ -5498,7 +5527,7 @@ function renderOutreach(){
   document.getElementById("o-count").textContent=!outreach.length?"":(outShown.length<total?outShown.length+" of ":"")+plural(total,"brand","brands")+(list.length>outShown.length?". Search or filter to see the rest":"");
   el.innerHTML=html||(outreach.length?'<div class="empty"><b>'+(q||fEl.value?"No brand matches this search or filter":"Every brand is archived")+'</b>'+(q||fEl.value?"":"No reminders come from archived brands.")+'<div class="emptyact"><button type="button" class="ghost" data-act="clearOutreachFilters" data-ev="click" data-args=\''+(q||fEl.value?'[]':'["archived"]')+'\'>Show '+(q||fEl.value?"all brands":"archived")+'</button></div></div>':
     '<div class="empty"><b>No brands yet</b>Add a brand you want to work with. You get the message and the day to follow up.<div class="emptyact"><button type="button" class="btn" data-act="openOutreachAdd" data-ev="click">Add a brand</button></div></div>');
-  el.classList.toggle("is-picking",outPicked.size>0);
+  el.classList.toggle("is-picking",outPicking||outPicked.size>0);
   document.getElementById("s-outreach").classList.toggle("is-empty",!outreach.length);
   outNumbers();paintOutreachBulk();paintOutreachStops();
   renderInbox();
@@ -5514,16 +5543,17 @@ async function outLimitOk(day,ids){
 /* ---- Several brands at once ---- */
 function pickOutreach(id,on){if(on)outPicked.add(id);else outPicked.delete(id);
   document.querySelector('#outreach-list [data-out-id="'+numId(id)+'"]')?.classList.toggle("is-picked",on);
-  document.getElementById("outreach-list").classList.toggle("is-picking",outPicked.size>0);paintOutreachBulk();}
+  document.getElementById("outreach-list").classList.toggle("is-picking",outPicking||outPicked.size>0);paintOutreachBulk();}
+function startOutreachPicks(){if(!outShown.length)return toast("No brands to select");outPicking=true;renderOutreach();}
 function pickAllOutreach(){const all=outShown.every(id=>outPicked.has(id));outPicked.clear();if(!all)outShown.forEach(id=>outPicked.add(id));renderOutreach();document.getElementById("o-pick-all")?.focus();}
-function clearOutreachPicks(){const id=[...outPicked][0];outPicked.clear();renderOutreach();document.querySelector('[data-fkey="out-pick-'+numId(id)+'"]')?.focus({preventScroll:true});}
+function clearOutreachPicks(){const id=[...outPicked][0];outPicked.clear();outPicking=false;renderOutreach();document.querySelector(id?'[data-fkey="out-pick-'+numId(id)+'"]':"#o-menu button")?.focus({preventScroll:true});}
 function paintOutreachBulk(){
   const box=document.getElementById("o-bulk"),n=outPicked.size;if(!box)return;
   const away=n&&[...outPicked].every(id=>outById(id)?.archived),btn=(label,act,args="[]",cls="ghost")=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${args}'>${label}</button>`;
-  if(!n){box.hidden=true;box.innerHTML="";return;}
+  if(!n&&!outPicking){box.hidden=true;box.innerHTML="";return;}
   box.hidden=false;
-  box.innerHTML=`<b role="status">${n} selected</b>${btn("Mark as sent","bulkOutreach",'["sent"]')}${btn("Move the date","bulkOutreach",'["date"]')}${btn(away?"Bring back":"Archive","bulkOutreach",'["archive"]')}
-    <span class="out-bulk-end"><button type="button" class="plain" id="o-pick-all" data-act="pickAllOutreach" data-ev="click">${outShown.length&&outShown.every(id=>outPicked.has(id))?"Select none":"Select all "+outShown.length}</button>${btn("Clear","clearOutreachPicks","[]","plain")}</span>`;
+  box.innerHTML=`<b role="status">${n} selected</b>${n?btn("Mark as sent","bulkOutreach",'["sent"]')+btn("Move the date","bulkOutreach",'["date"]')+btn(away?"Bring back":"Archive","bulkOutreach",'["archive"]'):""}
+    <span class="out-bulk-end"><button type="button" class="plain" id="o-pick-all" data-act="pickAllOutreach" data-ev="click">${outShown.length&&outShown.every(id=>outPicked.has(id))?"Select none":"Select all "+outShown.length}</button>${btn(n?"Clear":"Cancel","clearOutreachPicks","[]","plain")}</span>`;
 }
 /* The day a brand comes up again. Each state keeps that day in its own field. */
 function outMoveTo(o,day){
@@ -5606,17 +5636,16 @@ function openOutreach(id,focus,keep){
   const links=[link&&a(link,"Profile",1),!stopped&&!writing&&wa&&a(wa,"WhatsApp",1),!stopped&&!writing&&o.email&&a("mailto:"+encodeURIComponent(o.email).replace(/%40/g,"@"),"Email"),!stopped&&o.phone&&a("tel:"+o.phone.replace(/[^\d+]/g,""),"Call"),o.website&&a(safeUrl(o.website),"Website",1),
     outView==="won"?"":contact?`<button type="button" class="ghost small" data-act="openOutreachContact" data-ev="click" data-args='[${n}]'>Open contact</button>`:st!=="todo"&&!stopped&&st!=="won"?`<button type="button" class="ghost small" data-act="moveOutreachToContacts" data-ev="click" data-args='[${n}]'>Add to Contacts</button>`:""].filter(Boolean).join("");
   const money=outMoney(o),who=[o.person,o.from&&st!=="todo"?"written from "+o.from:"",contact?"also in Contacts":"",withWhom("out",n)].filter(Boolean).join(", ");
-  const acts=[st==="waiting"?[o.paused?"Start follow-ups again":"Stop follow-ups","pauseOutreach"]:null,[o.archived?"Bring back":"Archive","archiveOutreach"],stopped?null:["Do not contact","stopOutreach"],["Delete","delOutreach","danger"]].filter(Boolean);
+  const acts=[st==="waiting"?[o.paused?"Start follow-ups again":"Stop follow-ups","pauseOutreach"]:null,[o.archived?"Bring back":"Archive","archiveOutreach"],stopped?null:["Do not contact","stopOutreach"],["Give to someone","choosePerson",'["out",'+n+"]"],["Delete","delOutreach","",true]].filter(Boolean).map(([t,act,args,bad])=>[t,act,args||"["+n+"]",bad]);
   const body=openSidePanel(o.brand,`
-    <div class="out-who">${faceChip(o.brand,outPlatform(o),"l")}<div><p class="out-now">${outStatusChip(o)}${money?`<span class="out-money">${esc(money)}</span>`:""}${o.archived?'<span class="v-meta">Archived</span>':""}</p>${who?`<p class="v-meta">${esc(who)}</p>`:""}</div></div>
+    <div class="out-who">${faceChip(o.brand,outPlatform(o),"l")}<div><p class="out-now">${outStatusChip(o)}${money?`<span class="out-money">${esc(money)}</span>`:""}${o.archived?'<span class="v-meta">Archived</span>':""}</p>${who?`<p class="v-meta">${esc(who)}</p>`:""}</div><div class="acts">${kebabMenu(o.brand+": more actions",acts)}</div></div>
     ${links?`<div class="out-links out-reach">${links}</div>`:""}
     ${stopped?"":outPathHTML(o)}
     <p class="out-back" id="out-back" hidden>Text you did not save is back. <button type="button" class="plain" data-act="dropOutreachDraft" data-ev="click" data-args='[${n}]'>Remove it</button></p>
     ${outNextHTML(o,outView)}
     ${o.status!=="todo"&&!["reply","wait"].includes(outView)&&!stopped?`<details class="out-box" id="out-reply-box"><summary>${o.status==="replied"||o.status==="closed"?"Reply":"They replied"}</summary>${outReplyHTML(o)}</details>`:""}
     ${outHistoryHTML(o)}
-    <details class="out-box" id="out-details"${focus==="details"||focus==="state"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>
-    <div class="out-foot">${acts.map(([label,act,cls])=>`<button type="button" class="ghost small ${cls||""}" data-act="${act}" data-ev="click" data-args='[${n}]'>${label}</button>`).join("")}<button type="button" class="ghost small" data-act="choosePerson" data-ev="click" data-args='["out",${n}]'>Give to someone</button></div>`,
+    <details class="out-box" id="out-details"${focus==="details"||focus==="state"||wasOpen?" open":""}><summary>Brand details</summary>${outDetailsHTML(o)}</details>`,
     {key:"brand:"+id,keepScroll:keep,isDirty:()=>{if(outDirty(id)){toast("Your text is kept with "+o.brand);renderOutreach();}return false;}});
   const msg=document.getElementById("out-msg");
   if(msg){msg.addEventListener("change",()=>saveOutreachDraft(id));let wait=0;msg.addEventListener("input",()=>{paintOutreachMsg();clearTimeout(wait);wait=setTimeout(()=>{if(msg.isConnected)saveOutreachDraft(id);},400);});paintOutreachVia();}
@@ -5649,7 +5678,7 @@ function outNextHTML(o,view){
   if(view==="wait"){
     const step=outStep(o),plan=outPlan(o),on=outreachDueDate(o);
     return outBox(outBoxHead(esc(outNextLine(o)),step&&o.paused&&!o.remind?"Reminders for this brand are off.":step?"You get a reminder that day. When they answer, write it down here.":"This message set has no more messages. Write down the answer, or close the brand.")
-      +`<div class="out-links">${outBtn(n,"They replied","openOutreach",'"reply"',"btn")}${outBtn(n,"Move the date","moveOutreachDate")}${step?"":outBtn(n,"Close, no answer","openOutreach",'"lost"')}</div>`+outPlanPick(o))
+      +`<div class="out-links">${outBtn(n,"Add reply","openOutreach",'"reply"',"btn")}${outBtn(n,"Move the date","moveOutreachDate")}${step?"":outBtn(n,"Close, no answer","openOutreach",'"lost"')}</div>`+outPlanPick(o))
       +(step?`<details class="out-box" id="out-early"><summary>Write ${OUT_STEPS[step].toLowerCase()} now</summary>${outMessageHTML(o,step,true)}</details>`:"");}
   if(view==="reply")return outBox(`<h3 id="out-step-title">${o.status==="replied"||o.status==="closed"?"Their reply":"They replied"}</h3>`+outReplyHTML(o));
   if(view==="call")return outBox(outBoxHead(o.call_on&&o.stage==="call"?"Move the call":"Plan a call",o.next_action&&o.stage!=="call"?"You noted as next: "+esc(o.next_action):"")
@@ -5736,7 +5765,7 @@ function outHistoryHTML(o){
   return `<details class="out-box" id="out-past"><summary>So far <span class="hintline">${plural(rows.length,"step","steps")}</span></summary><ol class="out-history">${rows.map(([day,name,text])=>`<li><b>${esc(name)}</b> <span class="hintline">${esc(outShort(day))}</span>${text?`<p>${esc(text)}</p>`:""}</li>`).join("")}</ol></details>`;
 }
 /* The accounts a message can be sent from. A brand can also hold an older account that is no longer in the list. */
-function outAccounts(){const users=[...new Set(PLATFORMS.map(x=>x.user).filter(u=>u&&!isPlaceholderHandle(u)))];return users;}
+function outAccounts(){const users=[...new Set([...PLATFORMS.map(x=>x.user),...outreach.map(o=>o.from)].filter(u=>u&&!isPlaceholderHandle(u)))];return users;}
 /* A new brand starts with the account used last */
 function outLastFrom(){const all=outAccounts(),last=outreach.reduce((a,o)=>all.includes(o.from)&&(!a||o.id>a.id)?o:a,null);return last?last.from:all[0]||"";}
 function outDetailsHTML(o){
@@ -6153,7 +6182,7 @@ function outAddOneHTML(){
     <div><label class="flabel" for="o-issue">What did you notice? (optional)</label><input id="o-issue" autocomplete="off" maxlength="1000" placeholder="E.g. menu page loads slowly"><p class="hintline">This goes into your first message.</p></div>
     <div class="out-two"><div><label class="flabel" for="o-mode">First message</label><select id="o-mode" data-act="paintOutreachMode" data-ev="change"><option value="todo">Not sent yet</option><option value="sent">Already sent</option></select></div>
       <div id="o-date-box" hidden><label class="flabel" for="o-date">Sent on</label><input id="o-date" type="date" aria-label="First message sent on" max="${karachiDate()}" value="${karachiDate()}"></div></div>
-    <div><label class="flabel" for="o-from">Write from</label><select id="o-from">${accounts.map(u=>`<option${u===used?" selected":""}>${esc(u)}</option>`).join("")||'<option value="">No account added yet</option>'}</select></div>
+    <div${accounts.length?"":" hidden"}><label class="flabel" for="o-from">Write from</label><select id="o-from">${accounts.map(u=>`<option${u===used?" selected":""}>${esc(u)}</option>`).join("")||'<option value=""></option>'}</select></div>
     <details class="out-box" id="o-more"><summary>Contact details (optional)</summary><div class="out-grid">
       <div><label class="flabel" for="o-person">Person</label><input id="o-person" autocomplete="off" maxlength="120" placeholder="Who you are writing to"></div>
       <div><label class="flabel" for="o-profile">Profile link</label><input id="o-profile" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="https://instagram.com/brand"></div>
@@ -6407,8 +6436,8 @@ function paintInboxLogForm(){
   if([...sel.options].some(o=>o.value===keep))sel.value=keep;
   document.getElementById("in-post-other").hidden=sel.value!=="other";
   when.max=karachiDate();if(!when.value||when.value>when.max)when.value=when.max;
-  const sum=document.querySelector("#in-add>summary"),lbl=document.querySelector('label[for="in-message"]');
-  if(sum)sum.textContent=comment?"Log a comment":"Log a message";
+  const sum=document.getElementById("in-log-title"),lbl=document.querySelector('label[for="in-message"]');
+  if(sum)sum.textContent=comment?"Log comment":"Log message";
   if(lbl)lbl.textContent=comment?"Comment":"Message";
 }
 function addInbox(another){
@@ -6441,7 +6470,7 @@ function addInbox(another){
   const added=saved.row;
   msgEl.value="";document.getElementById("in-sender").value="";
   if(another===true)document.getElementById("in-sender").focus();
-  else{const addDet=document.getElementById("in-add");if(addDet)addDet.open=false;}
+  else document.getElementById("in-log-dlg")?.close();
   /* A new entry must not be hidden by a search or filter that is still on. */
   if(inboxPlat[kind]&&inboxPlat[kind]!==added.platform)inboxPlat[kind]="";
   resetInboxFilters(kind);
@@ -6456,6 +6485,10 @@ function addInbox(another){
 const PLATFORM_INBOX={"Instagram":"https://www.instagram.com/direct/inbox/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/messages/","X (Twitter)":"https://x.com/messages","LinkedIn Profile":"https://www.linkedin.com/messaging/","LinkedIn Page":"https://www.linkedin.com/messaging/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/messages","Threads":"https://www.threads.net/","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/message/inbox/","WhatsApp Business":"https://web.whatsapp.com/","WhatsApp":"https://web.whatsapp.com/","Telegram Channel":"https://web.telegram.org/","Bluesky":"https://bsky.app/messages","Discord":"https://discord.com/channels/@me"};
 const PLATFORM_COMMENTS={"Instagram":"https://www.instagram.com/accounts/activity/","Facebook Page":"https://business.facebook.com/latest/inbox","Facebook Group":"https://www.facebook.com/notifications/","X (Twitter)":"https://x.com/notifications","LinkedIn Profile":"https://www.linkedin.com/notifications/","LinkedIn Page":"https://www.linkedin.com/notifications/","YouTube":"https://studio.youtube.com/","TikTok":"https://www.tiktok.com/tiktokstudio/comment","Threads":"https://www.threads.net/activity","Pinterest":"https://www.pinterest.com/notifications/","Reddit":"https://www.reddit.com/notifications","Bluesky":"https://bsky.app/notifications","Mastodon":"https://mastodon.social/notifications"};
 const inboxLink=(platform,kind)=>(kind==="comment"?PLATFORM_COMMENTS[platform]:PLATFORM_INBOX[platform])||PLATFORM_INBOX[platform]||"";
+/* A saved message, or one read from a connected account. The second kind stays in memory: meta-inbox.js keeps it. */
+const inboxItem=id=>inbox.find(y=>y.id===id)||window.OmniLiveInbox?.find(id);
+/* "Mine" and "Not assigned" follow My team, as the Mine button of Comments does */
+const inboxWho=(x,f)=>{const id=window.OmniTeam?.personOf("dm",x.id)||"";return f==="free"?!id:!!id&&(id==="me"||id===(window.OmniComments?.myId()||""));};
 let inboxView="dm";
 function setInboxView(v){inboxView=["dm","comment"].includes(v)?v:"all";
   document.querySelectorAll('#nav button[data-s="inbox"]').forEach(b=>{const on=(b.dataset.view==="comment")===(inboxView==="comment");
@@ -6497,7 +6530,7 @@ function renderInboxRail(kind){
   const btn=(name,label,icon)=>{const c=cnt(name),on=inboxPlat[kind]===name;
     return `<button type="button" class="inbox-chip${on?" on":""}${c.n?"":" idle"}" aria-pressed="${on}" data-act="setInboxPlatform" data-ev="click" data-args='${esc(JSON.stringify([name,kind]))}'>`
       +`<span class="inbox-chip-ico" aria-hidden="true">${icon}</span><span class="inbox-chip-name">${esc(label)}</span>`
-      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} new">${c.fresh}</span>`:c.n?`<span class="inbox-chip-n">${c.n}</span>`:"")+`</button>`;};
+      +(c.fresh?`<span class="inbox-chip-n new" data-alive="count" data-alive-key="${kind}-new-${esc(name||"all")}" title="${c.fresh} unread">${c.fresh}</span>`:"")+`</button>`;};
   const allIcon='<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
   rail.innerHTML=btn("","All",allIcon)+inboxRailPlatforms(kind).map(n=>btn(n,n,platChip(n))).join("");
 }
@@ -6562,7 +6595,9 @@ const inboxOpen={dm:null,comment:null};
 const MONTHS_SHORT=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function inboxWhen(d){const t=karachiDate();if(!d)return "";if(d===t)return "Today";if(d===addDaysISO(t,-1))return "Yesterday";
   return MONTHS_SHORT[+d.slice(5,7)-1]+" "+(+d.slice(8,10))+(d.slice(0,4)!==t.slice(0,4)?", "+d.slice(0,4):"");}
-const inboxBadge=x=>`<span class="badge ${x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${INBOX_LABEL[x.status]||esc(x.status)}</span>`;
+/* A reply kept here is not sent yet: only a reply marked as sent, or confirmed by the platform, reads "Replied" */
+const replyWaits=x=>x.status==="replied"&&!!x.reply&&x.reply_sent!==true;
+const inboxBadge=x=>`<span class="badge ${replyWaits(x)?"draft":x.status==="replied"?"posted":x.status==="closed"?"closed":x.status==="new"?"ready":"draft"}">${replyWaits(x)?"Reply saved":INBOX_LABEL[x.status]||esc(x.status)}</span>`;
 function inboxRowHTML(x,kind,isActive,dm){
   const reEmoji=reactionEmoji(x.reaction),reLbl=reactionLabel(x.platform,x.reaction,kind);
   const statusPill=x.status==="replied"||x.status==="closed"?inboxBadge(x):"";
@@ -6571,7 +6606,7 @@ function inboxRowHTML(x,kind,isActive,dm){
     <span class="inbox-item-main">
       <span class="inbox-item-top"><span class="inbox-item-sender"><b>${esc(x.sender||"Unknown sender")}</b>${x.status==="new"?'<span class="inbox-unread-dot" role="img" aria-label="Unread"></span>':""}</span><span class="inbox-item-when">${esc(inboxWhen(x.received_at))}</span></span>
       ${inboxPostName(x)?`<span class="inbox-item-post">${esc(inboxPostName(x))}</span>`:""}
-      <span class="inbox-item-text">${esc(x.message)}</span>
+      <span class="inbox-item-text">${esc(x.message||"Open to read")}</span>
       ${x.draft&&x.draft!==x.reply?`<span class="inbox-item-reply inbox-item-draft"><b>Draft:</b> ${esc(x.draft)}</span>`:x.reply?`<span class="inbox-item-reply"><b>You:</b> ${esc(x.reply)}</span>`:""}
       <span class="inbox-item-meta">${dm?dm.tag(x):""}<span class="inbox-item-acct">${esc(x.account||x.platform)}</span>${statusPill}${reEmoji||reLbl?`<span class="inbox-item-react" title="${esc(reLbl||"Reacted")}">${esc(reEmoji||reLbl)}</span>`:""}</span>
     </span></button>`;
@@ -6581,11 +6616,11 @@ function inboxPerson(x){
   const name=String(x.sender||"").trim(),comment=x.kind==="comment";
   return {name,handle:window.OmniContacts?.handleIn?.(name,x.platform)??(name.startsWith("@")?name:""),channel:x.platform||"Instagram",source:comment?"Comments":"Messages",
     utmSource:String(x.platform||"instagram").toLowerCase(),tags:["inbox",comment?"comment":"dm"],
-    note:(comment?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)};
+    note:x.live?"":(comment?"Comment: ":"DM: ")+String(x.message||"").slice(0,180)};
 }
 function inboxContact(x){const crm=window.OmniContacts;return crm&&crm.createFinder&&String(x.sender||"").trim()?crm.createFinder()(inboxPerson(x)):null;}
 function openInboxContact(id){
-  const x=inbox.find(i=>i.id===id),crm=window.OmniContacts;if(!x||!crm)return;
+  const x=inboxItem(id),crm=window.OmniContacts;if(!x||!crm)return;
   const saved=inboxContact(x);
   if(saved){openSection("contacts");return crm.openContact(saved.id);}
   const r=crm.saveManualSource(inboxPerson(x));
@@ -6594,14 +6629,20 @@ function openInboxContact(id){
   renderInboxPane(kind);
   toast(x.sender+" saved to Contacts as a lead");
 }
-const inboxMine=(r,past,acts)=>`<div class="bubble-group out"><div class="bubble out${past?" past":""}"><p>${esc(r.text)}</p><span class="bubble-meta">You · saved${r.at?" "+esc(inboxWhen(r.at)):""}</span></div>${acts||""}</div>`;
+const inboxMine=(r,past,acts)=>`<div class="bubble-group out"><div class="bubble out${past?" past":""}"><p>${esc(r.text)}</p><span class="bubble-meta">You${r.at?" · "+esc(inboxWhen(r.at)):""} · ${r.sent===true?"Sent":r.sent?"Not confirmed":"Saved here"}</span></div>${acts||""}</div>`;
+const inboxDots=(label,items,cls)=>`<span class="acts inbox-more${cls||""}"><button type="button" class="ghost icon-more" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(label)}" data-act="toggleMore" data-ev="click" data-args='["$this",0]'><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><span class="more-menu" role="menu" hidden>${items}</span></span>`;
+const inboxMenuItem=(label,act,args,more)=>`<button type="button" role="menuitem"${more||""} data-act="${act}" data-ev="click" data-args='${esc(JSON.stringify(args))}'>${esc(label)}</button>`;
 function inboxChatHTML(x,kind,dm){
-  const id=numId(x.id),comment=kind==="comment",editing=x.editing!==undefined&&!!x.reply,site=siteName(x.platform),link=inboxLink(x.platform,kind),known=inboxContact(x);
-  const reacts=reactionsForItem(x,kind);
+  const live=x.live||null,id=numId(x.id),comment=kind==="comment",editing=x.editing!==undefined&&!!x.reply,site=siteName(x.platform),link=inboxLink(x.platform,kind),known=inboxContact(x);
   const accts=["",...accountsForPlatform(x.platform).filter(Boolean)];if(x.account&&!accts.includes(x.account))accts.push(x.account);
   const history=inbox.filter(y=>y.id!==x.id&&(kind==="comment")===(y.kind==="comment")&&y.sender&&y.sender===x.sender&&y.platform===x.platform)
     .sort((a,b)=>String(a.received_at||"").localeCompare(String(b.received_at||"")));
-  const activeEmoji=reactionEmoji(x.reaction);
+  const activeEmoji=reactionEmoji(x.reaction),whom=live?"":withWhom("dm",id),direct=!!live?.can;
+  const menu=[...(live?[["Load new messages","readLiveChat",[id]]]:x.status!=="new"?[["Mark unread","setInboxStatus",[id,"new"]]]:[]),
+    ...(String(x.sender||"").trim()?[[known?"Open in Contacts":"Save contact","openInboxContact",[id]]]:[]),
+    ...(!live&&(whom||(window.OmniTeam?.people()||[]).length>1)?[["Assign","choosePerson",["dm",id]]]:[]),
+    ...(live?[]:[[x.note?"Edit the note":"Add a note","noteInbox",[id]],["Note a reaction","reactInbox",[id]]])].map(m=>inboxMenuItem(...m)).join("")
+    +(live?"":inboxMenuItem("Delete","delInbox",[id],' class="danger"'));
   const quickList=quickReplies(kind);
   const ico=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+d+'"/></svg>';
   const copyIco=ico("M9 9h11v11H9zM5 15H4V4h11v1"),aiIco=ico("M10 4l1.8 4.7L16.5 10.5l-4.7 1.8L10 17l-1.8-4.7L3.5 10.5l4.7-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z");
@@ -6612,18 +6653,17 @@ function inboxChatHTML(x,kind,dm){
         <div class="chat-id">
           <span class="inbox-item-ava">${avaChip(x.sender||x.platform)}<span class="inbox-item-plat-badge" aria-hidden="true">${platChip(x.platform)}</span></span>
           <div class="chat-who">
-            <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${inboxBadge(x)}</div>
-            <span class="chat-sub"><span>${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span><select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select>${comment||!(withWhom("dm",id)||(window.OmniTeam?.people()||[]).length>1)?"":`<button type="button" class="plain small chat-for" data-fkey="chat-for-${id}" data-act="choosePerson" data-ev="click" data-args='["dm",${id}]'>${esc(withWhom("dm",id).replace(/^w/,"W")||"Give to someone")}</button>`}</span>
+            <div class="chat-name"><h3 id="chat-title-${kind}" tabindex="-1">${esc(x.sender||"Unknown sender")}</h3>${live?"":inboxBadge(x)}</div>
+            <span class="chat-sub"><span class="chat-plat">${esc(x.platform)}</span><span class="chat-sep" aria-hidden="true">·</span>${live?`<span class="chat-live-acct">${esc(x.account)}</span>`:`<select class="chat-account" aria-label="Account that received this" data-act="setInboxAccount" data-ev="change" data-args='[${id},"$this"]'>${accts.map(a=>`<option value="${esc(a)}"${a===x.account?" selected":""}>${a?esc(a):"Select account"}</option>`).join("")}</select>`}</span>
           </div>
         </div>
       </div>
       <div class="chat-head-acts">
-        <button type="button" class="${x.status==="closed"?"ghost":"btn"} small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>
-        ${x.status!=="new"?`<button type="button" class="ghost small chat-act-sub" data-act="setInboxStatus" data-ev="click" data-args='[${id},"new"]' title="Mark as unread">Mark unread</button>`:""}
-        ${String(x.sender||"").trim()?`<button type="button" class="ghost small chat-act-contact${known?" saved":""}" data-act="openInboxContact" data-ev="click" data-args='[${id}]'${known?` title="Open in Contacts" aria-label="Contact saved. Open ${esc(x.sender)} in Contacts"`:""}>${known?ico("M5 12.5l4.5 4.5L19 7.5")+"Contact saved":"Save contact"}</button>`:""}
-        <button type="button" class="plain small danger chat-act-del" data-act="delInbox" data-ev="click" data-args='[${id}]' title="Delete">Delete</button>
+        ${live?"":`<button type="button" class="ghost small chat-done" data-act="setInboxStatus" data-ev="click" data-args='[${id},"${x.status==="closed"?"read":"closed"}"]'>${x.status==="closed"?"Reopen":"Mark done"}</button>`}
+        ${inboxDots("More for "+(x.sender||"this message"),menu)}
       </div>
     </div>
+    ${whom||x.note?`<div class="chat-strip">${whom?`<button type="button" class="plain small chat-for" data-fkey="chat-for-${id}" data-act="choosePerson" data-ev="click" data-args='["dm",${id}]'>${esc(whom.replace(/^with/,"For"))}</button>`:""}${x.note?`<p><b>Note</b> ${esc(x.note)}</p>`:""}</div>`:""}
     ${comment?`<div class="chat-context"><span class="chat-context-k">Post</span>${inboxPicking===x.id
       ?`<select id="chat-post-pick" aria-label="Which post is this comment on?" data-act="setInboxPost" data-ev="change" data-args='[${id},"$value"]'><option value="">Not sure yet</option>${inboxPostOptions(x.platform,x.post_id||0)}<option value="other"${x.post&&!x.post_id?" selected":""}>${x.post&&!x.post_id?esc(sliceChars(x.post,60)):"Another post"}</option></select>`
       :`<b class="chat-context-v">${esc(inboxPostName(x)||"Not linked to a post yet")}</b>`}<button type="button" class="plain small chat-context-edit" data-act="pickInboxPost" data-ev="click" data-args='[${id}]'>${inboxPicking===x.id?"Close":inboxPostName(x)?"Change":"Choose the post"}</button></div>`
@@ -6631,16 +6671,16 @@ function inboxChatHTML(x,kind,dm){
     ${known?.optedOut?'<div class="chat-context"><b class="chat-context-v">Asked you not to write</b></div>':""}
     <div class="chat-body">
       ${history.map(h=>`<div class="bubble in past"><p>${esc(h.message)}</p><span class="bubble-meta">${esc(h.sender||"Them")} · ${esc(inboxWhen(h.received_at))}</span></div>`
-        +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
-      <div class="bubble-group in">
-        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" role="img" aria-label="Reacted ${esc(activeEmoji)}">${esc(activeEmoji)}</span>`:""}</span></div>
-        ${reacts.length?`<div class="chat-react" role="group" aria-label="React to this ${kind==="comment"?"comment":"message"}">${reacts.map(r=>`<button type="button" class="chat-react-btn" aria-pressed="${x.reaction===r[0]}" data-act="setInboxReaction" data-ev="click" data-args='[${id},"${r[0]}"]' title="${esc(r[1])}" aria-label="${esc(r[1])}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span>${kind==="comment"?`<span>${esc(r[1])}</span>`:""}</button>`).join("")}</div>`:""}
-      </div>
+        +[..._arr(h.earlier),...(h.reply?[{text:h.reply,at:h.reply_at,sent:h.reply_sent}]:[])].map(r=>inboxMine(r,true)).join("")).join("")}
+      ${live?window.OmniLiveInbox.bubbles(x):`<div class="bubble-group in">
+        <div class="bubble in"><p>${esc(x.message)}</p><span class="bubble-meta">${esc(x.sender||"Unknown sender")} · ${esc(inboxWhen(x.received_at))}${activeEmoji?` <span class="bubble-react-pill" role="img" aria-label="Noted here: ${esc(reactionLabel(x.platform,x.reaction,kind)||activeEmoji)}">${esc(activeEmoji)}</span>`:""}</span></div>
+      </div>`}
       ${dm?dm.card(x):""}
       ${_arr(x.earlier).map(r=>inboxMine(r,true)).join("")}
-      ${x.reply?inboxMine({text:x.reply,at:x.reply_at},false,`<div class="bubble-acts">
+      ${x.reply?inboxMine({text:x.reply,at:x.reply_at,sent:x.reply_sent},false,`<div class="bubble-acts">
+          ${x.reply_sent===true?"":`<button type="button" class="plain small" data-act="markReplySent" data-ev="click" data-args='[${id}]'>Mark as sent</button>`}
           <button type="button" class="plain small" data-act="copyInboxReply" data-ev="click" data-args='[${id}]'>Copy</button>
-          ${link?`<a class="plain small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open ${esc(site)}</a>`:""}
+          ${link?`<a class="plain small" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(site)}">Open</a>`:""}
           <button type="button" class="plain small" data-act="editInboxReply" data-ev="click" data-args='[${id},"${kind}"]'>Edit</button>
           <button type="button" class="plain small danger" data-act="clearInboxReply" data-ev="click" data-args='[${id}]'>Remove</button>
         </div>`):""}
@@ -6653,14 +6693,14 @@ function inboxChatHTML(x,kind,dm){
       <div class="chat-compose">
         <textarea id="chat-reply-${kind}" rows="2" autocomplete="off" aria-label="Write your reply" aria-describedby="chat-state-${kind}" placeholder="${comment?"Write a public reply…":"Write a reply…"}" data-chat-id="${id}" data-chat-kind="${kind}">
 ${esc(x.draft||"")}</textarea>
-        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false]' title="Save the reply here and copy it">${copyIco}<span>Save and copy</span></button>
+        <button type="button" class="btn chat-send-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",${!!link}]'>${direct?"":copyIco}<span>${direct?"Send on "+esc(site):link?"Copy and open "+esc(site):"Copy reply"}</span></button>
       </div>
       <p class="meta-text chat-state" id="chat-state-${kind}" role="status"></p>
       <div class="chat-compose-foot">
         <button type="button" class="ghost small chat-ai-btn" id="chat-ai-${kind}" data-act="writeInboxReplyAi" data-ev="click" data-args='[${id},"${kind}"]'>${aiIco}<span>Reply with AI</span></button>
-        ${link?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",true]' aria-label="Save and open ${esc(site)}. The reply is copied too">Save and open<span class="chat-open-site"> ${esc(site)}</span></button>`:""}
+        ${link||direct?`<button type="button" class="ghost small chat-open-btn" data-act="saveInboxReply" data-ev="click" data-args='[${id},"${kind}",false,true]'>Copy only</button>`:""}
         ${comment?`<button type="button" class="plain small chat-dm-handoff" data-act="copyCommentForDM" data-ev="click" data-args='[${id}]'>Copy for DM</button>`:""}
-        <span class="hintline">Paste it on ${esc(site)}${x.account?" ("+esc(x.account)+")":""} to ${comment?"post":"send"} it. Enter saves.</span>
+        <span class="hintline">${direct?"It goes to "+esc(x.sender)+" at once":link?"Paste it there to send":"Paste it on "+esc(site)+" to send"}</span>
       </div>
     </div>
   </div>`;
@@ -6672,8 +6712,7 @@ document.addEventListener("omni-team-work",()=>{const key=String(sidePanel?.key|
 function inboxEmptyDetailHTML(kind,any){
   return `<div class="chat-empty-state">
     <div class="chat-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${kind==="comment"?"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z":"M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3.5 6.5L12 13l8.5-6.5"}"/></svg></div>
-    <h3>${any?"Nothing to show for this search or filter":kind==="comment"?"Comments open here":"Conversations open here"}</h3>
-    <p class="sub">${any?"Clear the search and filters to see the rest.":"Read what they wrote, answer it, and save the person as a contact."}</p>
+    <h3>${any?"Choose a conversation":"Conversations open here"}</h3>
   </div>`;
 }
 function renderInboxPane(kind){
@@ -6684,15 +6723,15 @@ function renderInboxPane(kind){
   renderInboxRail(kind);
   const f=(document.getElementById(cfg.filter)||{}).value||"",plat=inboxPlat[kind];
   const q=searchFold(((document.getElementById(cfg.search)||{}).value||"").trim()); /* Cycle 26 (682) */
-  const mine=inbox.filter(x=>(kind==="comment")===(x.kind==="comment"));
+  const mine=[...inbox.filter(x=>x.kind!=="comment"),...(window.OmniLiveInbox?.rows()||[])];
   const dm=commentDm(kind)?.scan()||null;
   /* The open conversation stays in the list: opening an unread one must not make it jump away. Choosing another filter lets it go. */
-  const view=f+"|"+(dm?dm.key:""),fits=x=>(!f||x.status===f)&&(!dm||dm.keep(x));
+  const view=f+"|"+(dm?dm.key:""),fits=x=>(!f||(f==="mine"||f==="free"?!x.live&&inboxWho(x,f):x.status===f))&&(!dm||dm.keep(x));
   if(inboxLastView[kind]!==undefined&&inboxLastView[kind]!==view&&mine.some(x=>x.id===inboxOpen[kind]&&!fits(x)))inboxOpen[kind]=null;
   inboxLastView[kind]=view;
   const openId=inboxOpen[kind];
   const list=mine.filter(x=>(x.id===openId||fits(x))&&(!plat||x.platform===plat)
-    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",INBOX_LABEL[x.status]||"",x.received_at||""]
+    &&(!q||searchFold([x.platform,x.account,x.sender,x.message,x.reply,x.post||"",x.note||"",INBOX_LABEL[x.status]||"",x.received_at||""]
       .join(" ")) /* Cycle 32 (811) */.includes(q) /* Cycle 26 (682) */)); /* Cycle 18 (492) */
   const fresh=mine.filter(x=>x.status==="new").length;
   list.sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||""))); /* newest first; ties keep their order */
@@ -6702,8 +6741,7 @@ function renderInboxPane(kind){
     +(fresh?", "+fresh+" unread":"")+(list.length>shownIn.length?". Search to narrow it down.":""):"");
   let explicit=inboxOpen[kind]!=null?mine.find(y=>y.id===inboxOpen[kind]):null;
   if(!explicit)inboxOpen[kind]=null;
-  const mobile=inboxIsMobile();
-  const activeItem=explicit||(!mobile&&shownIn.length?shownIn[0]:null);
+  const activeItem=explicit||null;
   const activeId=activeItem?activeItem.id:null;
   const threadOpen=Boolean(explicit);
   if(ws)ws.dataset.threadOpen=String(threadOpen);
@@ -6711,7 +6749,7 @@ function renderInboxPane(kind){
   const noun=cfg.noun[1];
   el.innerHTML=list.length?shownIn.map(x=>inboxRowHTML(x,kind,x.id===activeId,dm)).join("")
     :mine.length?`<div class="empty"><b>${dm&&dm.on&&!q&&!f&&!plat?dm.empty:plat&&!q&&!f?"No "+noun+" from "+esc(plat)+" yet.":"Nothing matches this search or filter."}</b><div class="inbox-empty-acts"><button type="button" class="ghost small" data-act="clearInboxFilters" data-ev="click" data-args='["${kind}"]'>Show all ${noun}</button></div></div>`
-    :`<div class="empty"><b>No ${noun} yet.</b> ${kind==="dm"?"Log the first one by hand, or connect Facebook or Instagram to read them here.":"Log the first one by hand, or load them from Instagram or YouTube."}<div class="inbox-empty-acts"><button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args='["${kind}",true]'>Log a ${cfg.noun[0]}</button><button type="button" class="ghost small" data-act="jumpInboxSources" data-ev="click" data-args='["${kind}"]'>${kind==="dm"?"Connected sources":"Load comments"}</button></div></div>`;
+    :`<div class="empty"><b>No ${noun} yet</b>Log one by hand, or connect Facebook or Instagram<div class="inbox-empty-acts"><button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args='["${kind}",true]'>Log message</button><button type="button" class="ghost small" data-act="jumpInboxSources" data-ev="click" data-args='["${kind}"]'>Connected accounts</button></div></div>`;
   if(dm)dm.paint();
   if(detail){
     /* The pane is drawn again after every change; the person keeps typing where they were. */
@@ -6733,12 +6771,12 @@ function renderInboxPane(kind){
 }
 function openInboxChat(id,kind){
   kind=kind==="comment"?"comment":"dm";
-  const x=inbox.find(y=>y.id===id);if(!x)return;
+  const x=inboxItem(id);if(!x)return;
   flushInboxDraft();
   if(kind==="comment")return void window.OmniComments?.open(id);
   inboxOpen[kind]=id;inboxPicking=null;
   if(x.status==="new"&&!appPrefs().inbox?.keepNew){x.status="read";if(!store.set("sm-inbox",inbox)){x.status="new";}else renderNavCounts();}
-  renderInbox();
+  renderInbox();if(x.live)window.OmniLiveInbox.read(x);
   if(inboxIsMobile()){
     const t=document.getElementById("chat-title-"+kind);if(t)t.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:"instant"});
@@ -6751,29 +6789,56 @@ function closeInboxChat(kind){
   kind=kind==="comment"?"comment":"dm";const id=inboxOpen[kind];inboxOpen[kind]=null;inboxPicking=null;renderInbox();
   const b=id!=null?document.querySelector('#'+INBOX_PANES[kind].list+' [data-id="'+numId(id)+'"]'):null;if(b)b.focus();
 }
-/* One form for both pages: it moves to the page that asks for it, so typed text is never lost. */
-function toggleInboxLog(kind,open){
+/* One form for both pages, in a dialog. Closing it keeps the typed text. */
+function toggleInboxLog(kind){
   kind=kind==="comment"?"comment":"dm";
-  const d=document.getElementById("in-add"),host=document.getElementById(INBOX_PANES[kind].section),type=document.getElementById("in-kind");
-  if(!d||!host)return;
-  if(d.parentElement!==host){const head=host.querySelector(".pagehead");if(head)head.after(d);d.open=false;}
-  d.open=open===true||!d.open;
-  if(!d.open)return;
-  if(type&&type.value!==kind)type.value=kind;
+  const d=document.getElementById("in-log-dlg"),type=document.getElementById("in-kind");
+  if(!d||d.open)return;
+  if(type)type.value=kind;
   const plat=document.getElementById("in-platform"),want=inboxPlat[kind];
   if(want&&plat&&plat.value!==want&&[...plat.options].some(o=>o.value===want)){plat.value=want;plat.dispatchEvent(new Event("change"));}
   paintInboxLogForm();
-  d.scrollIntoView({block:"nearest"});
-  document.getElementById("in-sender")?.focus({preventScroll:true});
+  d.showModal();
+  if(!matchMedia("(pointer:coarse)").matches)document.getElementById("in-sender")?.focus({preventScroll:true});
 }
-function jumpInboxSources(kind){
-  const cfg=INBOX_PANES[kind==="comment"?"comment":"dm"];
-  const dock=document.getElementById(cfg.sources);if(!dock)return;
-  if(kind==="comment")window.OmniComments?.showSources(true);
-  const first=dock.querySelector("details:not([hidden])");if(first&&!first.open)first.open=true;
-  dock.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
-  first?.querySelector("summary")?.focus({preventScroll:true});
+/* The accounts that messages and comments are read from, in a dialog. Comments has a second view: social listening. */
+function jumpInboxSources(kind,view){
+  const d=document.getElementById(kind==="comment"?"cm-sources":"in-sources-dlg");if(!d)return;
+  d.dataset.view=view||"sources";
+  d.querySelector(".sheet-title").textContent=view==="listening"?"Social listening":kind==="comment"?"Comment sources":"Connected accounts";
+  const first=[...d.querySelectorAll(view==="listening"?"details.listening":".inbox-sources-dock>details")].find(x=>!x.hidden);if(first)first.open=true;
+  if(!d.open)d.showModal();
 }
+function exportInbox(kind){
+  const comment=kind==="comment",rows=inbox.filter(x=>(x.kind==="comment")===comment).sort((a,b)=>String(b.received_at||"").localeCompare(String(a.received_at||"")));
+  if(!rows.length)return toast("Nothing to export yet");
+  downloadCSV((comment?"comments-":"messages-")+karachiDate()+".csv",[["date","person","platform","account",...(comment?["post"]:[]),"text","reply","status","note"],
+    ...rows.map(x=>[x.received_at,x.sender,x.platform,x.account,...(comment?[inboxPostName(x)]:[]),x.message,[..._arr(x.earlier).map(r=>r.text),x.reply].filter(Boolean).join("\n"),replyWaits(x)?"Reply saved":INBOX_LABEL[x.status]||"",x.note||""])]);
+  toast(plural(rows.length,comment?"comment":"message",comment?"comments":"messages")+" exported");
+}
+function noteInbox(id){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  postDialog({id:"dm",title:"Note for your team",okLabel:"Save",body:`<textarea id="in-f-note" rows="3" maxlength="1000" aria-label="Note">${esc(x.note||"")}</textarea><p class="hintline">Only your team sees it</p>`,
+    onOk:d=>{const v=d.querySelector("#in-f-note").value.trim(),was=x.note;
+      if(hasBadChars(v))return "The note contains hidden control characters. Paste plain text";
+      if(v)x.note=v;else delete x.note;
+      if(!store.set("sm-inbox",inbox)){if(was)x.note=was;else delete x.note;return "This could not be saved";}
+      renderInbox();toast(v?"Note saved":"Note removed");}});
+}
+function reactInbox(id){
+  const x=inbox.find(y=>y.id===id);if(!x)return;
+  postDialog({id:"dm",title:"Note a reaction",okLabel:"",body:`<p class="hintline">It is only noted here. Tap it on ${esc(siteName(x.platform))} yourself</p><div class="cm-reacts">${reactionsForItem(x,"dm").map(r=>`<button type="button" class="ghost" data-r="${r[0]}" aria-pressed="${x.reaction===r[0]}"><span aria-hidden="true">${REACTION_EMOJI[r[0]]||""}</span> ${esc(r[1])}</button>`).join("")}</div>`,
+    wire:d=>d.addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;d.close();setInboxReaction(id,b.dataset.r);})});
+}
+function markReplySent(id){
+  const x=inbox.find(y=>y.id===id);if(!x||!x.reply)return;
+  const was=x.reply_sent,put=v=>{if(v)x.reply_sent=v;else delete x.reply_sent;};
+  x.reply_sent=true;if(!store.set("sm-inbox",inbox)){put(was);return;}
+  renderInbox();toast("Marked as sent",()=>{if(!inbox.includes(x))return;put(was);if(store.set("sm-inbox",inbox))renderInbox();});
+}
+function readLiveChat(id){const x=inboxItem(id);if(x?.live)return window.OmniLiveInbox.read(x);}
+function olderLiveChat(id){const x=inboxItem(id);if(x?.live)return window.OmniLiveInbox.read(x,true);}
+function loadConnectedInbox(){return window.OmniLiveInbox?.load(true);}
 /* Which post a comment is on. Older comments have only the words of the post, so both stay. */
 let inboxPicking=null;
 const inboxPostName=x=>{const p=x.post?null:posts.find(y=>y.id===x.post_id);return x.post||(p?postTitle(p):"");};
@@ -6820,8 +6885,9 @@ function flushInboxDraft(){
 }
 document.addEventListener("input",e=>{
   const t=e.target;if(!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
-  const x=inbox.find(y=>y.id===+t.dataset.chatId);if(!x)return;
+  const x=inboxItem(+t.dataset.chatId);if(!x)return;
   if(t.value)x.draft=t.value;else delete x.draft;
+  if(x.live)return; /* never written to this browser */
   clearTimeout(inboxDraftTimer);inboxDraftTimer=setTimeout(flushInboxDraft,400);
 });
 window.addEventListener("pagehide",flushInboxDraft);
@@ -6838,6 +6904,7 @@ function setInboxDraftText(kind,text){
   ta.value=text;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus({preventScroll:true});ta.setSelectionRange(text.length,text.length);
 }
 function inboxTalk(x,kind){
+  if(x.live)return window.OmniLiveInbox.talk(x);
   const says=y=>[{direction:"inbound",body:y.message},..._arr(y.earlier).map(r=>({direction:"outbound",body:r.text})),...(y.reply?[{direction:"outbound",body:y.reply}]:[])];
   if(kind==="comment"||x.editing!==undefined)return [{direction:"inbound",body:x.message}]; /* a public answer is about this one comment */
   return [...inbox.filter(y=>y.id!==x.id&&y.kind!=="comment"&&y.sender&&y.sender===x.sender&&y.platform===x.platform&&String(y.received_at||"")<=String(x.received_at||""))
@@ -6845,7 +6912,7 @@ function inboxTalk(x,kind){
 }
 async function writeInboxReplyAi(id,kind){
   kind=kind==="comment"?"comment":"dm";
-  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+kind),btn=document.getElementById("chat-ai-"+kind);
+  const x=inboxItem(id),ta=document.getElementById("chat-reply-"+kind),btn=document.getElementById("chat-ai-"+kind);
   if(!x||!ta||!btn||btn.disabled)return;
   if(!window.OmniReplyAI)return setInboxState(kind,"Reply with AI isn't ready yet. Try again in a moment.");
   const before=ta.value,paint=on=>{const b=document.getElementById("chat-ai-"+kind);if(!b)return;b.disabled=on;b.toggleAttribute("aria-busy",on);b.querySelector("span").textContent=on?"Writing…":"Reply with AI";};
@@ -6885,7 +6952,7 @@ function setInboxReaction(id,key){
   const before=x.reaction||"";x.reaction=before===key?"":key;
   if(!store.set("sm-inbox",inbox)){x.reaction=before;return;}
   inboxOpen[kind]=x.id;
-  renderInbox();toast(x.reaction?lbl+" noted here. Tap it on "+siteName(x.platform)+" too.":"Reaction removed");
+  renderInbox();toast(x.reaction?lbl+" noted here":"Reaction removed");
 }
 function setInboxAccount(id,el){
   const x=inbox.find(y=>y.id===id);if(!x)return;
@@ -6902,7 +6969,7 @@ function markAllSeen(kind){
   rows.forEach(x=>{x.status="read";});
   if(!store.set("sm-inbox",inbox)){rows.forEach(x=>{x.status="new";});return;}
   renderInbox();renderNavCounts();
-  toast(plural(rows.length,...INBOX_PANES[kind].noun)+" marked seen",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
+  toast(plural(rows.length,...INBOX_PANES[kind].noun)+" marked read",()=>{rows.forEach(x=>{if(x.status==="read")x.status="new";});
     if(store.set("sm-inbox",inbox)){renderInbox();renderNavCounts();}});
 }
 function editInboxReply(id,kind){
@@ -6950,8 +7017,9 @@ document.addEventListener("keydown",e=>{
       if(inboxOpen[kind]!=null&&inboxIsMobile()){e.preventDefault();closeInboxChat(kind);return;}
     }
   }
-  if(e.key!=="Enter"||e.shiftKey||e.isComposing||!t||!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
-  e.preventDefault();saveInboxReply(+t.dataset.chatId,t.dataset.chatKind,false);
+  /* Enter is a new line. Ctrl and Enter presses the main button. */
+  if(e.key!=="Enter"||!(e.ctrlKey||e.metaKey)||e.isComposing||!t||!t.matches||!t.matches(".chat-compose textarea[data-chat-id]"))return;
+  e.preventDefault();t.closest(".chat-compose").querySelector(".chat-send-btn")?.click();
 });
 let _inboxResizeTimer=null;
 window.addEventListener("resize",()=>{
@@ -6974,19 +7042,24 @@ function keepInboxReply(x,reply,more){
   if(store.set("sm-inbox",inbox))return true;
   Object.keys(x).forEach(k=>delete x[k]);Object.assign(x,before);return false;
 }
-function saveInboxReply(id,kind,openAfter){
-  const x=inbox.find(y=>y.id===id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
+function saveInboxReply(id,kind,openAfter,copyOnly){
+  const x=inboxItem(id),ta=document.getElementById("chat-reply-"+(kind==="comment"?"comment":"dm"));if(!x||!ta)return;
   const reply=ta.value;
   if(!hasVisible(reply)){ta.focus();return toast("Write your reply first");}
   if(charCount(preserveText(reply))>5000)return toast("Keep the reply within 5,000 characters. Nothing was saved."); /* Cycle 18 (490) */
   if(hasBadChars(reply))return toast("The reply contains hidden control characters. Paste plain text. Nothing was saved."); /* Cycle 36 (878) */
+  if(x.live){
+    if(x.live.can&&!copyOnly)return window.OmniLiveInbox.send(x,reply);
+    const url=openAfter?inboxLink(x.platform,kind):"",msg="Copied. Paste it on "+siteName(x.platform)+" to send it";
+    return url?copyAndOpen(reply,url,msg):copyText(reply,msg);
+  }
   if(!keepInboxReply(x,reply))return;
   kind=kind==="comment"?"comment":"dm";inboxOpen[kind]=x.id;
   renderInbox();renderNavCounts();
   const body=document.querySelector("#"+INBOX_PANES[kind].detail+" .chat-body");if(body)body.scrollTop=body.scrollHeight;
   const link=openAfter?inboxLink(x.platform,kind):"",site=siteName(x.platform);
-  if(link)copyAndOpen(x.reply,link,"Reply saved and copied. Paste it on "+site+".");
-  else copyText(x.reply,"Reply saved and copied. Paste it on "+site+".");
+  const said="Copied. Paste it on "+site+" to send it";
+  if(link)copyAndOpen(x.reply,link,said);else copyText(x.reply,said);
 }
 /* Copies before the new tab takes the focus: the async clipboard refuses a page that is in the background. */
 function copyAndOpen(text,url,msg){
@@ -7089,8 +7162,8 @@ function sparkline(series,color){
 }
 
 /* ===== Analytics dashboard: what changed, trend, posting activity, best posts, best time, client report ===== */
-let actSummary="",analyticsMetric="",anSample=null,anToday="",anGrow=true,anPlot=null;
-let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anHeatBy="posts",anCmpSort="followers";
+let actSummary="",analyticsMetric="",anToday="",anGrow=true,anPlot=null;
+let anBestBy="result_reach",anResultId=0,anRestAll=false,anByHand=false,anTopAll=false,anRecAll=false,anHeatBy="posts",anCmpSort="followers";
 const AN_METRICS=[["followers","Followers"],["reach","Reach"],["engagement","Engagement"],["posts","Posts"]];
 const AN_MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const AN_DOW=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -7110,25 +7183,15 @@ const anArrow=up=>'<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="
 const anTipAttr=(t,r,f)=>`data-tip="${esc(JSON.stringify({t,r,f:f||""}))}"`; /* r: [value, label, platform, state] */
 const anChip=(p,cls)=>`<i class="an-tile ${cls||"posted"}" aria-hidden="true">${platIcon(p)||esc(String(p||"?").slice(0,1))}</i>`;
 const anCap=(p,n)=>{const t=String(effectiveVariant(p)||p.text||"").replace(/\s+/g," ").trim();return t.length>n?sliceChars(t,n-1).trim()+"…":t;};
-function anSampleStats(){
-  const t=karachiDate(),rows=[];
-  [["Instagram","@yourbrand",[2100,2180,2290,2350,2480],[5200,6100,5800,7400,7900],[310,360,340,450,480]],
-   ["LinkedIn Profile","",[860,880,905,930,960],[1400,1500,1900,1700,2100],[88,95,130,110,150]],
-   ["YouTube","",[1240,1260,1310,1390,1450],[3100,2900,3800,4200,4600],[190,170,240,300,330]]].forEach(([pl,ac,f,r,e])=>f.forEach((v,i)=>
-    rows.push({id:"sample"+pl+i,platform:pl,account:ac,date:addDaysISO(t,-(4-i)*7+1>0?0:-(4-i)*7),followers:v,reach:r[i],engagement:e[i],posts_count:3})));
-  return rows;
-}
-const anUseSample=()=>stats.length===0&&anSample!==false;
-function toggleAnalyticsSample(){anSample=!anUseSample();analyticsPlatform="";renderStats();}
-function anAllGroups(real){
+function anAllGroups(){
   const m=new Map();
-  (!real&&anUseSample()?anSampleStats():stats).forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
+  stats.forEach(x=>{const k=x.platform+"|"+anNorm(x.account);let g=m.get(k);
     if(!g){g={key:k,raw:x.platform+"|"+(x.account||""),platform:x.platform,account:x.account||"",rows:[]};m.set(k,g);}g.rows.push(x);});
   const all=[...m.values()];all.forEach(g=>g.rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
   return all;
 }
-function anGroups(real){
-  const all=anAllGroups(real),named=new Set(all.filter(g=>anNorm(g.account)).map(g=>g.platform));
+function anGroups(){
+  const all=anAllGroups(),named=new Set(all.filter(g=>anNorm(g.account)).map(g=>g.platform));
   return all.filter(g=>anNorm(g.account)||!named.has(g.platform)); /* a platform-wide row steps aside once named accounts exist */
 }
 /* Reach and engagement are saved as 0 when the field was left empty, so 0 means "not entered" and is never read as a drop */
@@ -7180,6 +7243,11 @@ function anPostIn(p,scope,groups){
   if(anNorm(p.account))return anNorm(p.account)===anNorm(scope.account);
   return groups.filter(g=>g.platform===scope.platform).length<2||anNorm(defaultAccountFor(scope.platform))===anNorm(scope.account);
 }
+/* Posts a week of an own account, one number for every page: the one typed in, or what went out in the last four weeks */
+function anOwnWeek(g,end){
+  const r=anAsOf(g,end);if(r&&r.source!=="api"&&+r.posts_count>0)return +r.posts_count;
+  const all=anGroups(),from=addDaysISO(end,-27);return posts.filter(p=>p.status==="posted"&&p.date>=from&&p.date<=end&&anPostIn(p,g,all)).length/4;
+}
 const anState=p=>p.status==="posted"?"posted":p.status==="draft"?"draft":p.date<anToday||(p.date===anToday&&isOverduePost(p))?"late":"planned";
 /* People who asked for the message of a post with Comment to DM. The Comments page counts them, so both show one number. */
 function anDmAsks(scope,groups,from,to){
@@ -7191,25 +7259,25 @@ function anWindow(){
   const now=karachiDate(),end=anOwn?anOwn.to:now,days=anOwn?anGap(anOwn.from,anOwn.to)+1:analyticsRange||0;
   return {now,end,days,start:days?addDaysISO(end,-(days-1)):"",before:days?addDaysISO(end,-days):"",prevFrom:days?addDaysISO(end,-(2*days-1)):""};
 }
-function anContext(real){
+function anContext(){
   const w=anWindow(),{days,start,before,prevFrom}=w,today=w.end;anToday=w.now;
-  const all=anGroups(real),scope=anScope(all),groups=(scope?scope.groups:all).filter(g=>g.rows[0].date<=today),mine=posts.filter(p=>anPostIn(p,scope,all));
+  const all=anGroups(),scope=anScope(all),groups=(scope?scope.groups:all).filter(g=>g.rows[0].date<=today),mine=posts.filter(p=>anPostIn(p,scope,all));
   const done=mine.filter(p=>p.status==="posted"&&p.date&&(!start||p.date>=start)&&p.date<=today);
   const prevDone=days?mine.filter(p=>p.status==="posted"&&p.date&&p.date>=prevFrom&&p.date<=before).length:0;
   const first=[...mine.filter(p=>p.date&&p.date<=today).map(p=>p.date),...groups.map(g=>g.rows[0].date)].sort()[0]||today;
-  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,sample:!real&&anUseSample(),
+  return {today,now:w.now,own:!!anOwn,days,start,before,prevFrom,all,scope,groups,mine,done,prevDone,first,
     period:(start?anDay(start):anDay(first))+" to "+anDay(today,true),
     fol:anChange(groups,"followers",today,before),reach:anChange(groups,"reach",today,before),eng:anChange(groups,"engagement",today,before),rate:anRate(groups,today,before),
     dm:anDmAsks(scope,all,start,today),dmPrev:days?anDmAsks(scope,all,prevFrom,before):null};
 }
-/* What changed, in one sentence. Demo numbers never enter it. */
+/* What changed, in one sentence. With postsOnly the account numbers stay out of it. */
 function anSentence(c){
   const n=c.done.length,you=[];
   if(n||c.prevDone)you.push("published "+plural(n,"post","posts")+(c.days?" ("+c.prevDone+" in the "+c.days+" days before)":""));
-  if(!c.sample&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
-  const r=c.reach,reach=!c.sample&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
+  if(!c.postsOnly&&c.fol.diff!==null)you.push(c.fol.diff?(c.fol.diff>0?"gained ":"lost ")+fmtNum(Math.abs(c.fol.diff))+(Math.abs(c.fol.diff)===1?" follower":" followers"):"kept the same number of followers");
+  const r=c.reach,reach=!c.postsOnly&&r.diff!==null?(r.diff?"weekly reach went "+(r.diff>0?"up":"down")+" by "+(r.pct===null?fmtNum(Math.abs(r.diff)):r.pct+"%"):"weekly reach stayed the same"):"";
   const when=c.own?(c.start===c.today?"On ":"From ")+anSpan(c.start,c.today):c.days?"In the last "+c.days+" days":"Since "+anDay(c.first);
-  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.sample&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
+  let s=you.length?when+" you "+you.join(reach?", ":" and ")+(reach?(you.length>1?",":"")+" and your "+reach:""):reach?when+" your "+reach:!c.postsOnly&&c.fol.logged?when+" you logged your first account numbers":c.own?"Nothing was published or logged "+(c.start===c.today?"on ":"from ")+anSpan(c.start,c.today):c.days?"Nothing was published or logged in the last "+c.days+" days":"Nothing is published or logged yet";
   return (c.scope?c.scope.label+": "+s.charAt(0).toLowerCase()+s.slice(1):s)+".";
 }
 function anDelta(diff,pct,word,unit){
@@ -7318,7 +7386,7 @@ function anBestPosts(c){
   const form=p=>`<form class="an-res" data-an-form="${numId(p.id)}">${AN_RESULTS.map(([k,l])=>`<label>${l}<input type="text" inputmode="numeric" autocomplete="off" name="${k}" value="${p[k]||""}" placeholder="0"></label>`).join("")}<span class="an-res-a"><button type="submit" class="btn small">Save</button><button type="button" class="ghost small" data-an="result" data-v="0">Cancel</button></span>${resultLater(p)?`<p class="an-res-n">${esc(resultLater(p))}</p>`:""}<p class="an-err" role="alert" hidden></p></form>`;
   const who=p=>`<span class="an-post-t"><span>${esc(anCap(p,90))}</span><small>${esc(p.platform)}, ${anDay(p.date)}</small>${resultSource(p)?`<small class="an-post-s">${esc(resultSource(p))}</small>`:""}</span>`;
   const row=(p,need)=>{const open=anResultId===p.id,views=!p[anBestBy]&&key==="reach",told=(p.result_info||{}).got||{};
-    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...["views","likes","comments","shares"].filter(k=>told[k]!==undefined).map(k=>[fmtNum(told[k]),k.charAt(0).toUpperCase()+k.slice(1)])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
+    return `<li class="an-post${open?" open":""}">${anChip(p.platform,"pl")}${who(p)}${need?"":`<span class="an-post-b" tabindex="0" role="img" aria-label="${esc(resultWords(p))}" ${anTipAttr(anCap(p,60),[...AN_RESULTS.map(([k,l])=>[p[k]?fmtNum(p[k]):"0",l]),...["views","likes","comments","shares"].filter(k=>told[k]!==undefined).map(k=>[fmtNum(told[k]),k.charAt(0).toUpperCase()+k.slice(1)])],p.platform+", "+anDay(p.date)+(p.time?" at "+p.time:""))}><span class="an-bar"><i class="posted" data-dyn="width:${val(p)/max*100}%"></i></span><b>${anBig(val(p))}${views?"<small>views</small>":""}</b></span>`}${open?"":`<span class="an-post-a">${need&&resultWhy(p)&&resultWhy(p).step!=="connect"?resultStepBtn(p):""}<button type="button" class="plain" data-an="result" data-v="${numId(p.id)}" data-fkey="an-res-${numId(p.id)}" aria-label="${need?"Add":"Edit"} results of ${esc(p.platform)} post from ${anDay(p.date)}">${need?"Add":"Edit results"}</button>${need?"":`<button type="button" class="plain" data-post-part="ad-post" data-post-ref="${numId(p.id)}" aria-label="Run the ${esc(p.platform)} post from ${anDay(p.date)} as an ad">Run as an ad</button>`}</span>`}${open?form(p):""}</li>`;};
   const byHand=anByHand||rest.some(p=>p.id===anResultId);
   const hand=rest.length?`<button type="button" class="an-fold" aria-expanded="${byHand}" aria-controls="an-rest" data-an="byhand" data-fkey="an-byhand"><span>${withR||need?plural(rest.length,"posted post has","posted posts have")+" no results"+(need?". See what "+(rest.length===1?"it needs":"they need"):""):"Type results in yourself"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div id="an-rest"${byHand?"":" hidden"}>${groups.map(g=>(g.why?`<div class="an-grp"><p>${g.list.length>1?plural(g.list.length,"post","posts")+". ":""}${esc(g.why)}</p>${g.step==="connect"?resultStepBtn(g.list[0]):""}</div>`:"")+`<ul class="an-posts">${g.list.slice(0,limit).map(p=>row(p,true)).join("")}</ul>`).join("")}${cut?`<button type="button" class="plain" data-an="restall" data-fkey="an-restall">${anRestAll?"Show fewer":rest.length>50&&groups.length<2?"Show the newest 50":"Show all "+rest.length}</button>`:""}</div>`:"";
@@ -7346,7 +7414,7 @@ function anRhythm(c){
   const bt=anBestTime(c),byRes=anHeatBy==="results"&&bt.cells.length>0,cells=AN_DOW.map(()=>AN_PARTS.map(()=>[]));
   (byRes?bt.cells:c.mine.filter(p=>p.status!=="draft"&&p.date&&p.time&&(!c.start||p.date>=c.start)&&(!c.own||p.date<=c.today))).forEach(p=>{const i=bt.part(p);if(i>=0)cells[anDow(p.date)][i].push(p);});
   const val=ps=>ps.length?(byRes?Math.round(ps.reduce((s,p)=>s+p.result_reach,0)/ps.length):ps.length):0,flat=cells.flat(),max=Math.max(byRes?1:3,...flat.map(val)),any=flat.some(x=>x.length);
-  const grid=any?`<div class="an-heat" role="group" aria-label="${byRes?"Average reach":"Posts"} by weekday and time of day" data-rove="5"><span></span>${AN_PARTS.map(p=>`<span class="an-hc" aria-hidden="true"><b>${p[0]}</b><small>${String(p[1]).padStart(2,"0")} to ${p[2]===24?"24":String(p[2]).padStart(2,"0")}</small></span>`).join("")}${AN_DOW.map((n,r)=>`<span class="an-hr" aria-hidden="true">${n.slice(0,3)}</span>`+cells[r].map((ps,i)=>{const v=val(ps),t=n+" "+AN_PARTS[i][0].toLowerCase();
+  const grid=any?`<div class="an-heat" role="group" aria-label="${byRes?"Average reach":"Posts"} by weekday and time of day" data-rove="5"><span></span>${AN_PARTS.map(p=>`<span class="an-hc" aria-hidden="true"><b>${p[0].replace(/^(Morn|Mid|Aft|Eve)(.+)/,"$1<i>$2</i>")}</b><small>${String(p[1]).padStart(2,"0")} to ${p[2]===24?"24":String(p[2]).padStart(2,"0")}</small></span>`).join("")}${AN_DOW.map((n,r)=>`<span class="an-hr" aria-hidden="true">${n.slice(0,3)}</span>`+cells[r].map((ps,i)=>{const v=val(ps),t=n+" "+AN_PARTS[i][0].toLowerCase();
     return `<span class="an-hm lv${v?Math.min(4,Math.ceil(v/max*4)):0}" tabindex="${r||i?-1:0}" role="img" aria-label="${esc(t+": "+(byRes&&ps.length?"average reach "+fmtNum(v)+" from ":"")+plural(ps.length,"post","posts"))}" ${anTipAttr(t,byRes&&ps.length?[[fmtNum(v),"average reach"],[ps.length,ps.length===1?"post":"posts"]]:[[ps.length,ps.length===1?"post":"posts"]],byRes?"":Object.entries(ps.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).map(([k,x])=>k+" "+x).join(", "))}>${v?(byRes?anShort(v):v):""}</span>`;}).join("")).join("")}</div>`
     :'<p class="ad-none">Posts with a date and a time show their rhythm here.</p>';
   const more=bt.need-bt.use.length,up=x=>Math.round((x.x-1)*100)+"% above your usual reach";
@@ -7357,16 +7425,16 @@ function anRhythm(c){
 }
 function anCompare(){
   const el=document.getElementById("an-compare");if(!el)return;
-  const {end:today,before,days}=anWindow(),shown=new Set(anGroups(true).map(g=>g.key));
-  const rows=anAllGroups(true).filter(g=>anAsOf(g,today)).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
-    return {g,end:f,followers:+f.followers||0,change:ch.diff,first:ch.logged,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:+f.posts_count||0,date:f.date,old:!!before&&f.date<=before};});
+  const {end:today,before,days}=anWindow(),shown=new Set(anGroups().map(g=>g.key));
+  const rows=anAllGroups().filter(g=>anAsOf(g,today)).map(g=>{const f=anAsOf(g,today),r=anAsOf(g,today,"reach"),ch=anChange([g],"followers",today,before);
+    return {g,end:f,followers:+f.followers||0,change:ch.diff,first:ch.logged,pct:ch.pct,reach:r?+r.reach:null,engagement:r?+r.engagement||0:null,rate:r?Math.round((+r.engagement||0)/r.reach*1000)/10:null,posts_count:anOwnWeek(g,today),date:f.date,old:!!before&&f.date<=before};});
   if(!rows.length){el.innerHTML='<div class="empty"><b>Comparison starts with your first record.</b></div>';return;}
   const cols=[["followers","Followers"],["change",days?"Change, "+plural(days,"day","days"):"Change since first"],["reach","Weekly reach"],["engagement","Engagement"],["rate","Engagement rate"],["posts_count","Posts a week"],["date","Last logged"]];
   const val=(r,k)=>r[k]===null?-Infinity:r[k];rows.sort((a,b)=>val(a,anCmpSort)<val(b,anCmpSort)?1:val(a,anCmpSort)>val(b,anCmpSort)?-1:b.followers-a.followers);
   const max=Math.max(1,...rows.map(r=>r.followers)),none='<span class="an-nil">Not logged</span>';
   el.innerHTML=`<label class="an-cmp-sort">Sort by <select data-an-sort aria-label="Sort accounts by">${cols.map(([k,l])=>`<option value="${k}"${k===anCmpSort?" selected":""}>${l}</option>`).join("")}</select></label><table class="an-table an-cmp"><thead><tr><th scope="col">Account</th>${cols.map(([k,l])=>`<th scope="col" class="num" aria-sort="${k===anCmpSort?"descending":"none"}"><button type="button" data-an="sort" data-v="${k}" data-fkey="an-sort-${k}">${l}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>{
     const cells={followers:`<span class="an-cmp-f"><b>${anBig(r.followers)}</b><span class="an-bar"><i class="posted" data-dyn="width:${r.followers/max*100}%"></i></span></span>`,change:r.change===null?'<span class="an-nil">'+(r.first?"First record":"No new record")+'</span>':r.change?`<span class="an-delta ${r.change>0?"up":"down"}"><b>${anArrow(r.change>0)}${r.change>0?"+":"-"}${anBig(Math.abs(r.change))}${r.pct?" ("+r.pct+"%)":""}</b></span>`:"0",
-      reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:fmtNum(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
+      reach:r.reach===null?none:anBig(r.reach),engagement:r.engagement===null?none:anBig(r.engagement),rate:r.rate===null?none:r.rate+"%",posts_count:compWeek(r.posts_count),date:anDay(r.date)+(r.old?' <span class="an-nil">before this period</span>':"")};
     const on=analyticsPlatform.split("\n").includes(r.g.raw);
     return `<tr class="${on?"sel":""}"><th scope="row"><button type="button" class="an-cmp-a" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(r.g.raw)}"]'>${anChip(r.g.platform,"pl")}<span>${esc(r.g.account||r.g.platform)}<small>${esc(r.g.account?r.g.platform:"Whole platform")}${shown.has(r.g.key)?"":", not added to the totals"}</small></span></button></th>${cols.map(([k,l])=>`<td class="num" data-l="${l}">${cells[k]}</td>`).join("")}</tr>`;}).join("")}</tbody></table>`;
 }
@@ -7382,7 +7450,9 @@ const anScopeNames=s=>s.parts?s.parts.slice(0,6).map(x=>x.label).join(", ")+(s.p
 const anInitials=name=>(String(name).replace(/[^\p{L}\p{N}\s]/gu," ").trim().split(/\s+/).slice(0,2).map(w=>[...w][0]||"").join("")||"?").toUpperCase();
 /* One small window under the control row: the dates or the accounts */
 let anPopKind="",anPopFrom=null;
-function anClosePop(back){const p=document.getElementById("an-pop");if(!p||p.hidden)return;p.hidden=true;p.replaceChildren();document.getElementById("an-own").setAttribute("aria-expanded","false");anPopKind="";if(back&&anPopFrom)anPopFrom.focus({preventScroll:true});}
+function anClosePop(back){const p=document.getElementById("an-pop");if(!p||p.hidden)return;menuOnTop(p,false);p.hidden=true;p.replaceChildren();document.getElementById("an-own").setAttribute("aria-expanded","false");anPopKind="";if(back&&anPopFrom)anPopFrom.focus({preventScroll:true});}
+/* A tap beside it closes the calendar first when that is open, then the window itself */
+function anPopOutside(){const dp=document.querySelector("#dp-pop:not([hidden])");if(dp)dp.hidden=true;else anClosePop();}
 function anMonth(back){const now=karachiDate(),first=now.slice(0,8)+"01";if(!back)return [first,now];const last=addDaysISO(first,-1);return [last.slice(0,8)+"01",last];}
 function anOpenPop(kind,from){
   const p=document.getElementById("an-pop"),again=anPopKind===kind;anClosePop(again);if(again)return;
@@ -7396,9 +7466,9 @@ function anOpenPop(kind,from){
     anPopDates();
   }else{
     const all=anGroups(),on=anTicked(all);p.setAttribute("aria-label","Choose accounts");
-    p.innerHTML=`<fieldset class="an-pop-l"><legend>Accounts on this page</legend><label class="an-pop-i"><input type="checkbox" data-pick=""${on.size?"":" checked"}><span>All accounts</span></label>${anChoices(all).map(x=>`<label class="an-pop-i"><input type="checkbox" data-pick="${esc(x.v)}"${on.has(x.v)?" checked":""}>${anChip(x.platform,"pl")}<span>${esc(x.account||x.platform)}${x.account?`<small>${esc(x.platform)}</small>`:""}</span></label>`).join("")}</fieldset><button type="button" class="btn small" data-pop="close">Done</button>`;
+    p.innerHTML=`<fieldset class="an-pop-l"><legend>Accounts on this page</legend><label class="an-pop-i"><input type="checkbox" data-pick=""${on.size?"":" checked"}><span>All accounts</span></label>${anChoices(all).map(x=>`<label class="an-pop-i"><input type="checkbox" data-pick="${esc(x.v)}"${on.has(x.v)?" checked":""}>${anChip(x.platform,"pl")}<span>${esc(x.account||x.platform)}${x.account?`<small>${esc(x.platform)}</small>`:""}</span></label>`).join("")}</fieldset><div><button type="button" class="btn small" data-pop="close">Done</button></div>`;
   }
-  p.hidden=false;
+  p.hidden=false;if(innerWidth<=760)menuOnTop(p,true);
   const box=p.parentElement.getBoundingClientRect(),at=from.getBoundingClientRect().left-box.left;
   p.style.setProperty("--an-x",Math.max(0,Math.min(at,box.width-p.offsetWidth))+"px");
   p.scrollIntoView({block:"nearest",behavior:"instant"});p.querySelector(kind==="dates"?"button":"input").focus({preventScroll:true});
@@ -7420,8 +7490,10 @@ function anBuildPops(sec,range){
   pop.addEventListener("change",e=>{const i=e.target;if(i.dataset.pick===undefined)return;
     const all=anGroups(),list=anChoices(all),on=anTicked(all);if(!i.dataset.pick)on.clear();else if(i.checked)on.add(i.dataset.pick);else on.delete(i.dataset.pick);
     analyticsPlatform=on.size===list.length?"":list.filter(x=>on.has(x.v)).map(x=>x.v).join("\n");renderStats();});
-  box.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden){e.stopPropagation();anClosePop(true);}});
-  document.addEventListener("click",e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest("#an-own,#an-scope,#dp-pop"))anClosePop();});
+  const beside=t=>!pop.contains(t)&&!t.closest("#an-own,#an-scope,#dp-pop");
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!pop.hidden&&!e.defaultPrevented)anClosePop(true);});
+  document.addEventListener("keyup",e=>{if(e.key==="Tab"&&!pop.hidden&&beside(document.activeElement))anClosePop();});
+  document.addEventListener("click",e=>{if(!pop.hidden&&beside(e.target))anPopOutside();},true);
 }
 function anPaintPops(c){
   const b=document.getElementById("an-own");if(!b)return;
@@ -7457,7 +7529,7 @@ function anPlatformRows(c,scoped){
     if(reach.now===null&&name){const v=pair(now,was,"views");if(v.now!==null)reach={...v,views:true};}
     const at=now.map(p=>(p.result_info||{}).at||"").sort().pop(),typed=now.some(p=>(p.result_reach||p.result_saves||p.result_clicks&&!linkClicks(p))&&!(p.result_info||{}).at),byLinks=now.some(linkClicks),rec=gs.map(g=>anAsOf(g,c.today)).filter(Boolean).sort((a,b)=>a.date<b.date?1:-1)[0],fol=anChange(gs,"followers",c.today,c.before);
     return {name,ps:now.length+was.length,posts:{now:now.length,diff:c.days?now.length-was.length:null},reach,likes:pair(now,was,"likes"),comments:pair(now,was,"comments"),fol:{now:fol.cur,diff:c.days?fol.diff:null},
-      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(c.sample?"Demo followers":(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date)):"No followers logged"].filter(Boolean)};};
+      from:[at?"Posts loaded "+anStamp(at):typed?"Posts typed in":now.length&&!byLinks?"No numbers of posts yet":"",byLinks?"Clicks counted by your links":"",rec?(rec.source==="api"?"Followers loaded ":!rec.source||rec.source==="manual"?"Followers typed in ":"Followers imported ")+anDay(rec.date):"No followers logged"].filter(Boolean)};};
   const rows=[...new Set([...groups.map(g=>g.platform),...posted.map(p=>p.platform)])].map(n=>make(n,posted.filter(p=>p.platform===n),groups.filter(g=>g.platform===n))).filter(r=>r.ps||r.fol.now!==null);
   rows.sort((a,b)=>b.posts.now-a.posts.now||(b.fol.now||0)-(a.fol.now||0));
   if(!scoped&&rows.length>1)rows.unshift({...make("",posted,groups),from:[]});
@@ -7473,7 +7545,7 @@ function anPlatforms(c){
 }
 /* The posts of the period with every number that is known. An empty cell means the platform did not give it. */
 function exportAnalyticsPosts(){
-  const c=anContext(true),rows=c.done.slice().sort((a,b)=>a.date+(a.time||"")<b.date+(b.time||"")?-1:1),v=x=>x===null?"":x;if(!rows.length)return toast("No post is marked Posted in this period");
+  const c=anContext(),rows=c.done.slice().sort((a,b)=>a.date+(a.time||"")<b.date+(b.time||"")?-1:1),v=x=>x===null?"":x;if(!rows.length)return toast("No post is marked Posted in this period");
   downloadText("omnisocial-post-results.csv",["date,time,platform,account,type,text,reach,views,likes,comments,shares,saves,clicks,loaded_from,loaded_at,link",
     ...rows.map(p=>[p.date,p.time,p.platform,p.account,p.post_type||"post",effectiveVariant(p)||p.text,...["reach","views","likes","comments","shares"].map(k=>v(anNum(p,k))),p.result_saves||v(anGot(p,"saves")),p.result_clicks||v(anGot(p,"clicks")),(p.result_info||{}).at?p.result_info.from:"",(p.result_info||{}).at||"",safeUrl(p.live_url)].map(csvCell).join(","))].join("\n")+"\n");
   toast(plural(rows.length,"post","posts")+" exported to CSV");
@@ -7508,6 +7580,9 @@ function anBuild(sec){
   menu.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary").focus();}});
   document.addEventListener("click",e=>{if(menu.open&&!menu.contains(e.target))menu.open=false;});
   sec.querySelector("#an-compare").previousElementSibling.textContent="Compare accounts";
+  /* Phones: folded like the saved records. Wider screens show it open. */
+  const cmp=sec.querySelector("#an-compare"),fold=document.createElement("details"),wide=matchMedia("(min-width:761px)");fold.className="an-recs an-cmp-fold";fold.innerHTML="<summary>Show all accounts side by side</summary>";
+  cmp.before(fold);fold.append(cmp);fold.open=wide.matches;wide.addEventListener("change",()=>{fold.open=wide.matches;});
   anBuildLog(sec,range);anBuildPops(sec,range);
   sec.addEventListener("change",e=>{if(e.target.id==="an-scope"){if(e.target.value==="pick"){e.target.value=analyticsPlatform;return anOpenPop("pick",e.target);}analyticsPlatform=e.target.value;renderStats();}
     if(e.target.matches("[data-an-sort]")){anCmpSort=e.target.value;anCompare();el("[data-an-sort]")?.focus();}});
@@ -7517,6 +7592,7 @@ function anBuild(sec){
     const b=e.target.closest("[data-an]");if(!b)return;const v=b.dataset.v||"";
     const run={scope:()=>setAnalyticsScope(v),day:()=>{if(+b.dataset.n)anOpenDay(v);else if(v>=karachiDate())calDay(v);},dates:()=>anOpenPop("dates",b),postcsv:()=>exportAnalyticsPosts(),cal:()=>anOpenCalendar(v),queue:()=>openSection("queue"),
       best:redraw(()=>{anBestBy=v;}),goals:()=>window.OmniAnalyticsMore.run.goals(),kinds:()=>{window.OmniAnalyticsMore.run.kinds(v);el(`[data-fkey="an-kinds-${v}"]`)?.focus();},heat:redraw(()=>{anHeatBy=v;}),restall:redraw(()=>{anRestAll=!anRestAll;}),topall:redraw(()=>{anTopAll=!anTopAll;}),
+      recs:()=>{anRecAll=!anRecAll;renderStats();el('[data-fkey="an-recs-all"]')?.focus({preventScroll:anRecAll});},
       read:()=>void readNow(),
       byhand:()=>{const open=anByHand||anResultId&&!!el("#an-rest:not([hidden])");anByHand=!open;if(open)anResultId=0;renderStats();el('[data-fkey="an-byhand"]')?.focus();},
       result:()=>{const was=anResultId;anResultId=+v;renderStats();if(anResultId)el(".an-res input")?.focus();else el(`[data-fkey="an-res-${was}"]`)?.focus();},
@@ -7565,8 +7641,8 @@ function anTips(sec){
 function anNotes(c){
   const end=c.today;c={...c,today:c.now}; /* these notes are about now, also while older dates are on show */
   const out=[],lateList=c.mine.filter(p=>(p.status==="ready"||p.status==="review")&&p.date&&anState(p)==="late").sort((a,b)=>a.date<b.date?-1:1);
-  if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.","day",lateList[0].date,"Open "+anDay(lateList[0].date)]);
-  if(!c.sample){const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
+  if(lateList.length)out.push(["warn",plural(lateList.length,"post is","posts are")+" past "+(lateList.length===1?"its":"their")+" time and not marked Posted.",...(lateList.length===1?["day",lateList[0].date,"Open "+anDay(lateList[0].date)]:["queue","","Open queue"])]);
+  {const old=c.groups.filter(g=>anGap(g.rows[g.rows.length-1].date,c.today)>7);
     if(old.length)out.push(["warn",(old.length===1?(old[0].account||old[0].platform)+" was":old.length+" accounts were")+" last logged more than a week ago.","log",old[0].raw,"Log numbers"]);
     const lead=c.days?c.groups.map(g=>({g,x:anChange([g],"followers",end,c.before).diff})).filter(r=>r.x>0).sort((a,b)=>b.x-a.x)[0]:null;
     if(lead&&c.groups.length>1)out.push(["up",lead.g.platform+(lead.g.account?" "+lead.g.account:"")+" grew most, +"+fmtNum(lead.x)+" followers."]);}
@@ -7584,8 +7660,8 @@ function renderAnalyticsDash(){
   const box=document.getElementById("an-dash")||anBuild(sec),width=box.clientWidth,c=anContext();anTipHide();
   const picked=analyticsPlatform;anPaintScope(c.all);anPaintPops(c);if(analyticsPlatform!==picked)return renderAnalyticsDash();
   const {days,groups,scope,done}=c,hasStats=groups.length>0,anyStats=c.all.length>0;
-  actSummary=c.mine.some(p=>p.date)?anSentence({...c,sample:true}):"";
-  const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){cmp.hidden=!real;cmp.previousElementSibling.hidden=!real;}
+  actSummary=c.mine.some(p=>p.date)?anSentence({...c,postsOnly:true}):"";
+  const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){const fold=cmp.parentElement;fold.hidden=!real;fold.previousElementSibling.hidden=!real;}
   const act=document.activeElement,fkey=act&&box.contains(act)?act.dataset.fkey:"";
   if(!anyStats&&!posts.length){
     box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyse yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
@@ -7597,7 +7673,7 @@ function renderAnalyticsDash(){
   const num=(label,field,x)=>{const s=anSeries(groups,field,c.start,c.today).map(p=>p.v),vals=s.length?s:[];
     return card(field,label,x.cur===null?"Not logged":anBig(x.cur),x.cur===null?flat("Log it to see it here"):x.diff===null?flat(x.logged?"First record, nothing to compare yet":"No new record in this period"):anDelta(x.diff,x.pct,ago(x)),anMini(vals),
       anTipAttr(label,x.cur===null?[]:[[fmtNum(x.cur),"latest record of "+plural(groups.length,"account","accounts")],...(vals.length>1?[[fmtNum(Math.max(...vals)),"highest"],[fmtNum(Math.round(Math.min(...vals))),"lowest"]]:[])],(field==="followers"?"":"Numbers of the last 7 days before each record. ")+(days?"Compared with the last record up to "+anDay(c.before)+". ":"")+(x.late&&days?plural(x.late,"account is","accounts are")+" compared with a first record inside this period.":"")));};
-  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Preview with sample numbers</button></span></div>';
+  const start='<div class="an-kpi an-kpi-start"><b>Add your first numbers to see growth</b><span class="an-delta">'+(backend.token&&connections.some(x=>x.status==="connected")?"Followers and reach come in by themselves for connected accounts whose platform gives them. Log the others once a week.":(backend.token?"Connect":"Sign in and connect")+" an account, and OmniSocial reads the numbers its platform gives. Or log them once a week.")+' This page then draws the trend, the ranking and the change.</span><span class="emptyact"><button type="button" class="btn small" data-act="openLog" data-ev="click">Log numbers</button></span></div>';
   const diffPosts=done.length-c.prevDone,postKpi=card("posts","Posts published",fmtNum(done.length),days?anDelta(diffPosts,null,"vs the "+days+" days before"):flat("Since "+anDay(c.first)),"",anTipAttr("Posts published",[[fmtNum(done.length),"marked Posted"],...(days?[[fmtNum(c.prevDone),"in the "+days+" days before"]]:[])],"Counted from the OmniSocial queue."+(days?" Compared with "+anSpan(c.prevFrom,c.before)+".":"")));
   const dmKpi=c.dm===null?"":`<div class="an-kpi" tabindex="0" role="group" aria-label="Comment to DM requests" ${anTipAttr("Comment to DM requests",[[fmtNum(c.dm),c.dm===1?"person asked for the message":"people asked for the message"]],"From the comments saved in OmniSocial. Each person counts once per post.")}><span class="an-kl">Comment to DM requests</span><b class="an-kv">${fmtNum(c.dm)}</b>${days?anDelta(c.dm-c.dmPrev,null,"vs the "+days+" days before"):flat("All saved comments")}</div>`;
   const rate=c.rate,kpis=`<div class="an-kpis2${dmKpi&&anyStats?" five":""}">`+(anyStats?num("Followers","followers",c.fol)+num("Weekly reach","reach",c.reach)+
@@ -7621,11 +7697,10 @@ function renderAnalyticsDash(){
   /* ---- Accounts ---- */
   const ranked=c.all.filter(g=>anAsOf(g,c.today)).map(g=>{const end=anAsOf(g,c.today);return {g,end,ch:anChange([g],"followers",c.today,c.before)};}).sort((a,b)=>b.end.followers-a.end.followers),maxF=Math.max(1,...ranked.map(r=>r.end.followers));
   const accs=`<section class="panel an-accs"><h3 class="ad-ct">Accounts</h3><p class="ad-cs">${anyStats?"Followers, and the change "+(days?"in "+days+" days":"since the first record"):"No account numbers yet"}</p>${anyStats?ranked.slice(0,6).map(({g,end,ch})=>{const on=!!scope&&(scope.parts||groups.length===1)&&groups.includes(g),rr=anAsOf(g,c.today,"reach");return `<button type="button" class="an-acc" aria-pressed="${on}" data-act="selectAnalyticsPlatform" data-ev="click" data-args='["${escArg(g.raw)}"]' data-fkey="an-acc-${esc(g.key)}" ${anTipAttr((g.account?g.account+", ":"")+g.platform,[[fmtNum(end.followers),"followers"],...(rr?[[fmtNum(rr.reach),"weekly reach"],[Math.round(rr.engagement/rr.reach*1000)/10+"%","engagement rate"]]:[])],"Last logged "+anDay(end.date)+". Press to see only this account.")}>${anChip(g.platform,"pl")}<span class="an-acc-n">${esc(g.account||g.platform)}${g.account?`<small>${esc(g.platform)}</small>`:""}</span><span class="an-acc-v"><b>${anBig(end.followers)}</b>${ch.diff?`<small class="an-delta ${ch.diff>0?"up":"down"}">${ch.diff>0?"+":"-"}${anBig(Math.abs(ch.diff))}</small>`:`<small class="an-delta">${ch.diff===0?"No change":ch.logged?"First record":"No new record"}</small>`}</span><span class="an-bar"><i class="posted" data-dyn="width:${end.followers/maxF*100}%"></i></span></button>`;}).join("")+(ranked.length>6?`<p class="an-note">6 largest of ${ranked.length}. All of them are under Compare accounts.</p>`:"")+(ranked.length?"":'<p class="an-note">No numbers were logged up to these dates.</p>'):'<p class="an-note">Log followers for an account to see it here.</p><div class="emptyact"><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div>'}${backend.token?anRead.accounts.filter(a=>a.step).slice(0,2).map(a=>`<div class="an-grp"><p>${esc(a.reason)}</p><button type="button" class="plain" data-act="openSection" data-ev="click" data-args='["connect"]'>Connect the account</button></div>`).join(""):""}</section>`;
-  const sample=c.sample?'<div class="ad-sample"><span><b>Demo numbers.</b> These are not yours. Add your own and they replace this preview.</span><button type="button" class="btn small" data-act="openLog" data-ev="click">Log my numbers</button><button type="button" class="ghost small" data-act="toggleAnalyticsSample" data-ev="click">Exit preview</button></div>':"";
   const icon={up:anArrow(true),warn:"!",info:""},notes=anNotes(c),clear=scope?`<button type="button" class="ghost small" data-act="clearAnalyticsPlatform" data-ev="click">Show all accounts</button>`:"";
   const sum=`<section class="panel an-sum"><div class="an-sum-h"><p class="an-sum-t" role="status">${esc(anSentence(c))}</p>${clear}</div>${notes.length?`<ul class="an-notes">${notes.map(([t,s,a,v,l])=>`<li class="${t}"><i aria-hidden="true">${icon[t]}</i><span>${esc(s)}</span>${a?`<button type="button" class="plain" data-an="${a==="log"?"logpick":a}" data-v="${esc(v)}" data-n="1">${esc(l)}</button>`:""}</li>`).join("")}</ul>`:""}</section>`;
   box.classList.toggle("an-grow",anGrow);anGrow=false;
-  box.innerHTML=anWhen(c)+sample+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
+  box.innerHTML=anWhen(c)+sum+kpis+'<div class="an-main">'+main+accs+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.top(c):"")+anActivity(c,width)+'<div class="an-two">'+anBestPosts(c)+anRhythm(c)+"</div>"+(window.OmniAnalyticsMore?window.OmniAnalyticsMore.bottom(c):"")+anPlatforms(c);
   anPaintLine();
   if(fkey)[...box.querySelectorAll("[data-fkey]")].find(e=>e.dataset.fkey===fkey)?.focus({preventScroll:true});
 }
@@ -7857,7 +7932,7 @@ function anBuildLog(sec,range){
 }
 /* accounts with numbers first, then the ones set up under Accounts */
 function anLogAccounts(){
-  const out=anGroups(true).map(g=>({platform:g.platform,account:g.account})),seen=new Set(out.map(a=>a.platform+"|"+anNorm(a.account)));
+  const out=anGroups().map(g=>({platform:g.platform,account:g.account})),seen=new Set(out.map(a=>a.platform+"|"+anNorm(a.account)));
   if(!out.length)PLATFORMS.forEach(p=>{const pl=basePlatform(p.name),k=pl+"|"+anNorm(p.user);if(!isPlaceholderHandle(p.user)&&resolvePlatform(pl)&&!seen.has(k)){seen.add(k);out.push({platform:pl,account:p.user});}});
   return out.slice(0,24);
 }
@@ -8060,7 +8135,7 @@ function renderAnalyticsAccountSelect(keep){
 window.__renderAnalyticsAccount=renderAnalyticsAccountSelect;
 function focusStatForm(platform){if(!platform)return openLog();anLogPick(platform,defaultAccountFor(platform));document.getElementById("a-followers").focus();}
 function exportAnalyticsCSV(){
-  const scope=anScope(anGroups(true)),mine=scope&&new Set(scope.groups.flatMap(g=>g.rows)); /* only the accounts on the screen */
+  const scope=anScope(anGroups()),mine=scope&&new Set(scope.groups.flatMap(g=>g.rows)); /* only the accounts on the screen */
   const rows=statsInRange().filter(x=>!mine||mine.has(x)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.platform.localeCompare(b.platform)); /* Cycle 18 (491) */
   if(!rows.length)return toast(stats.length?"No records in this period":"Add a record first to export");
   // Cycle 9 (264): account '=...' se shuru ho to spreadsheet formula
@@ -8105,8 +8180,8 @@ function renderStats(){
   else if(sort==="reach")rows.sort((a,b)=>(+b.s.reach||0)-(+a.s.reach||0));
   else rows.sort((a,b)=>a.s.date<b.s.date?1:a.s.date>b.s.date?-1:b.idx-a.idx);
   /* Cycle 31 (792): record list pehlay 200, search/filter se baqi */
-  const shownRows=rows.slice(0,200);
-  setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>shownRows.length?", use search or filters to find the rest":""));
+  const most=rows.slice(0,200),shownRows=anRecAll?most:most.slice(0,10);
+  setCount("a-count",shownRows.length+" / "+plural(stats.length,"record","records")+" shown"+(rows.length>200&&anRecAll?", use search or filters to find the rest":""));
   // Cycle 11 (320): pichla record har row par poori list se nahi
   // dhunda jata, aik dafa map banta hai
   const prevByIdx=new Map();
@@ -8126,7 +8201,7 @@ function renderStats(){
     <div class="meta"><span>${esc(anDay(s.date,true))}</span><span class="plat-name">${platChip(s.platform)}${esc(s.platform)}</span>${s.account?`<span>${esc(s.account)}</span>`:""}${s.source&&s.source!=="manual"?`<span>${esc(["bulkpublish","upload-post","postfast"].includes(s.source)?"imported":s.source)}</span>`:""}</div>
     <div class="text"><b class="fwmed">${Number(s.followers).toLocaleString("en")}</b> followers, ${s.reach?"reach "+fmtNum(s.reach)+", engagement "+fmtNum(s.engagement):s.engagement?"engagement "+fmtNum(s.engagement):"reach not logged"}${s.posts_count?", posts "+fmtNum(s.posts_count):""}${growth}</div>
     <div class="an-bar an-rec-bar mw420" role="img" aria-label="${esc(s.platform)} followers ${Number(s.followers).toLocaleString("en")}"><i class="posted" data-dyn="width:${Math.max(0,Math.min(100,Math.round((+s.followers||0)/max*100)))}%"></i></div>
-  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]' aria-label="Edit ${esc((s.account||s.platform)+", "+s.date)}">Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]' aria-label="Delete ${esc((s.account||s.platform)+", "+s.date)}">Delete</button></div></div>`;}).join(""):
+  </div><div class="acts"><button type="button" class="plain" data-fkey="stat-edit-${idx}" data-act="editStat" data-ev="click" data-args='[${idx}]' aria-label="Edit ${esc((s.account||s.platform)+", "+s.date)}">Edit</button><button type="button" class="plain danger" data-fkey="stat-del-${idx}" data-act="delStat" data-ev="click" data-args='[${idx}]' aria-label="Delete ${esc((s.account||s.platform)+", "+s.date)}">Delete</button></div></div>`;}).join("")+(most.length>10?`<button type="button" class="ghost" data-an="recs" data-fkey="an-recs-all">${anRecAll?"Show fewer":"Show all "+most.length}</button>`:""):
     '<div class="empty"><b>No record matches.</b> Change the search or platform filter to see the rest.</div>';
   renderNavCounts();
 }
@@ -8485,7 +8560,7 @@ function renderBioOnline(){
   const el=document.getElementById("bio-online");if(!el)return;
   const key=bioOnlineKey();
   if(bioOnline.key!==key)bioOnline={key,state:"idle",page:null,error:""};
-  if(!key){el.innerHTML='<h4>Put it online from here</h4><p class="hintline">This needs a login to your own OmniSocial server. Without one, use the downloaded file.</p><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Go to login</button>';return;}
+  if(!key){el.innerHTML='<h4>Put it online from here</h4><p class="hintline">Log in to put it online, or use the downloaded file.</p><button type="button" class="ghost" data-act="openSettings" data-ev="click" data-args="[true]">Log in</button>';return;}
   if(bioOnline.state==="idle"&&document.getElementById("s-library").classList.contains("active"))loadBioOnline();
   const {state,page,error}=bioOnline,links=bioOnlineLinks(),left=bioVisible().length-links.length;
   const changed=page&&(page.title!==bioTitle()||page.theme!==bioPage().theme||JSON.stringify(page.links.map(l=>[l.name,l.url]))!==JSON.stringify(links.map(l=>[l.name,l.url])));
@@ -8888,6 +8963,8 @@ function useLibItem(ref){
   insertInDraft(add.join(" "),"end",plural(add.length,"hashtag","hashtags")+" added"+(all.length>add.length?", "+(all.length-add.length)+" already there":"")
     +(over?". This post now has "+total+", and "+over+" allows "+TAG_LIMITS[over]:""));
 }
+/* A prompt is an instruction for the AI, never the text of a post */
+function askLibPrompt(ref){const x=libItem(ref),el=document.getElementById("ai-input");if(!x||!el)return;openSection("assistant");el.value=x.content.trim();el.dispatchEvent(new Event("input",{bubbles:true}));el.focus();}
 function copyLibItem(ref){const x=libItem(ref);if(x)copyText(x.content,LIB_TYPES[libTypeOf(x)].label+" copied");}
 
 /* The form for a new item and for changes. libEditing is the row number, or -1 for a new one. */
@@ -8937,6 +9014,7 @@ async function closeLibForm(){
   document.getElementById("lib-item-dialog").close();
 }
 document.getElementById("lib-item-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLibForm();});
+document.getElementById("lib-item-dialog").addEventListener("click",e=>{if(e.target===e.currentTarget)closeLibForm();});
 document.getElementById("lib-item-form").addEventListener("input",paintLibForm);
 document.getElementById("lib-item-form").addEventListener("submit",e=>{e.preventDefault();addCustomItem();});
 function addCustomItem(){
@@ -8978,14 +9056,14 @@ function delCustomItem(i){const removed=customItems[i];if(!removed)return;
 function libCard(x,ref){
   const own=typeof ref==="number",arg=JSON.stringify([ref]),type=libTypeOf(x),label=x.kind==="hashtag"||x.kind==="prompt"?"":LIB_TYPES[type].label,n=x.kind==="hashtag"?tagsIn(x.content).length:-1;
   const btn=(act,text,cls)=>`<button type="button" class="${cls}" data-act="${act}" data-ev="click" data-args='${arg}' aria-label="${esc(text+": "+x.name)}">${text}</button>`;
-  const use=btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy",x.kind==="prompt"?"ghost":"ghost v-quiet"),prompt=x.kind==="prompt";
+  const prompt=x.kind==="prompt",use=prompt?btn("askLibPrompt","Ask AI","ghost"):btn("useLibItem","Use in a post","ghost"),copy=btn("copyLibItem","Copy","ghost v-quiet");
   return `<div class="item lib-card" data-lib="${ref}"><div class="lib-card-head"><div class="title" dir="auto">${esc(x.name)}</div>
-    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg],["Delete","delCustomItem",arg,true]]
-      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],[prompt?"Use in a post":"Copy",prompt?"useLibItem":"copyLibItem",arg]])}</div></div>
+    <div class="acts">${kebabMenu("More actions for "+x.name,own?[["Edit","editCustomItem",arg],["Copy","copyLibItem",arg],["Delete","delCustomItem",arg,true]]
+      :[["Change it and save as mine","editBuiltinItem",JSON.stringify([x.kind,+String(ref).split(":")[1]])],["Copy","copyLibItem",arg]])}</div></div>
     ${label||x.folder?`<div class="lib-badges">${label?`<span class="mod-badge">${label}</span>`:""}${x.folder?`<span class="mod-badge accent" dir="auto">${esc(x.folder)}</span>`:""}</div>`:""}
     <div class="lib-text" dir="auto">${esc(charCount(x.content)>700?sliceChars(x.content,700)+"…":x.content)}</div>
     <div class="lib-card-foot">${n>=0?`<span class="lib-count${n>TAG_LIMITS.Instagram?" warn":""}">${n?tagCountText(n):"No hashtags in this text. Edit it to change what it is."}</span>`:""}
-    <div class="lib-acts">${prompt?copy:use}${own?btn("editCustomItem","Edit","ghost v-quiet"):prompt?"":copy}</div></div></div>`;
+    <div class="lib-acts">${use}${own&&!prompt?btn("editCustomItem","Edit","ghost v-quiet"):copy}</div></div></div>`;
 }
 function renderLibList(id,types,empty){
   const box=document.getElementById(id);if(!box)return 0;
@@ -8995,7 +9073,7 @@ function renderLibList(id,types,empty){
   const ready=(LIB_EXAMPLES[LIB_TYPES[types[0]].kind]||[]).map((_,n)=>{const ref=LIB_TYPES[types[0]].kind+":"+n;return[libItem(ref),ref];}).filter(([x])=>hit(x));
   box.innerHTML=(own.length?own.slice(0,200).map(([x,i])=>libCard(x,i)).join(""):q?"":`<div class="empty">${libFolder?"<b>Nothing of this kind in this folder.</b> Choose All folders to see the rest.":empty}</div>`)
     +(own.length>200?`<div class="empty">Showing the first 200 of ${own.length}. Use the search to find the others.</div>`:"") /* Cycle 34 (853) */
-    +(ready.length?`<h3 class="lib-sub">Examples to start from</h3>`+ready.map(([x,ref])=>libCard(x,ref)).join(""):"");
+    +(ready.length?`<h3 class="lib-sub">Ready to use</h3>`+ready.map(([x,ref])=>libCard(x,ref)).join(""):"");
   return own.length+ready.length;
 }
 function renderCustomItems(){
@@ -9055,6 +9133,23 @@ function addMediaLink(){
   if(!store.set("sm-media",mediaLinks)){mediaLinks.pop();return;}
   document.getElementById("media-name").value="";document.getElementById("media-url").value="";
   renderLibrary();toast("Media link saved");}
+function editMediaLink(i){
+  const m=mediaLinks[i];if(!m)return;
+  const d=libWindow("Edit link",`<label class="flabel" for="media-edit-name">Name</label><input id="media-edit-name" autocomplete="off" dir="auto" maxlength="113">
+    <label class="flabel" for="media-edit-url">Address</label><input id="media-edit-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500">
+    <p class="hintline" id="media-edit-check" role="status" hidden></p>`,{save});
+  const v=id=>d.querySelector("#"+id);
+  v("media-edit-name").value=m.name;v("media-edit-url").value=m.url;v("media-edit-name").select();
+  function save(){
+    const name=_clean(v("media-edit-name").value).trim(),url=safeUrl(v("media-edit-url").value.trim()),bad=(t,id)=>{paintLibNote("media-edit-check",t,"bad");v(id).focus();};
+    if(!hasVisible(name))return bad("Give the link a name.","media-edit-name");
+    if(!url)return bad("Enter a valid https link.","media-edit-url");
+    if(mediaLinks.some((x,j)=>j!==i&&normSearch(x.name)===normSearch(name)))return bad("Another link has this name.","media-edit-name");
+    if(mediaLinks.some((x,j)=>j!==i&&safeUrl(x.url)===url))return bad("This link is already saved.","media-edit-url");
+    mediaLinks[i]={...m,name,url};
+    if(!store.set("sm-media",mediaLinks)){mediaLinks[i]=m;return;}
+    d.close();renderLibrary();toast("Link updated");}
+}
 function delMediaLink(i){const removed=mediaLinks[i];if(!removed)return;
   mediaLinks.splice(i,1);
   if(!store.set("sm-media",mediaLinks)){mediaLinks.splice(i,0,removed);return;}
@@ -9078,9 +9173,9 @@ function renderMediaLinks(q=libQuery()){
   /* Cycle 34 (853): pehle 200 media link, kul ginati neeche hai */
   el.innerHTML=(rows.length?rows.map(x=>`<div class="item">${bioMark(x.url)}<div class="main"><div class="title">${esc(x.name)}</div>
     <div class="desc"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></div></div>
-    <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in composer</button>
-    ${kebabMenu("More actions for "+x.name,[["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]].concat(x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
-    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above and attach it from the composer.</div>'))
+    <div class="acts"><button type="button" class="ghost" data-act="useMediaInComposer" data-ev="click" data-args='["${escArg(x.url)}"]'>Use in a post</button>
+    ${kebabMenu("More actions for "+x.name,(x.post?[]:[["Edit","editMediaLink","["+x.i+"]"]]).concat([["Copy link","copyText","[\""+escArg(x.url)+"\",\"Media link copied\"]"]],x.post?[]:[["Delete","delMediaLink","["+x.i+"]",true]]))}</div></div>`).join("")
+    :(q?'<div class="empty"><b>No media links match that search.</b></div>':'<div class="empty"><b>No media links saved yet.</b> Add a photo or video link above.</div>'))
     +(matches.length>200?'<div class="empty">Showing the first 200 media links of '+matches.length+' matching total.</div>':"");
   return matches.length+fileHits;
 }
@@ -9090,7 +9185,7 @@ async function useMediaInComposer(url){
     &&!(await askConfirm("Replace the link? This post already has one.")))return;
   el.value=url;
   openSection("composer");renderPreview();saveComposerDraft();
-  toast("Media link added to the composer");
+  toast("Link added to the post");
 }
 const csvCell=v=>{let t=String(v??"");if(/^[\s']*[=+\-@|＝＋－＠]/.test(t)||/^'*[\t\r]/.test(t))t="'"+t; /* Cycle 36 (893): | se shuru value bhi spreadsheet formula nahi banti */ /* Cycle 32 (815) */ /* Cycle 17 (457) */
   return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
@@ -9142,7 +9237,7 @@ function exampleCSV(kind){
     ["","","Facebook Page","","draft","آج کی نئی ویڈیو دیکھیں، اور اپنی رائے بتائیں۔","","","post"]]
    :[["brand","from_account","date","status","website_issue","note","reply","next_action"],
     ["Green Leaf Cafe","",today,"sent","Slow home page, no menu","Asked for a \"quick look\"","","Follow up on Friday"],
-    ["نور بیکری","",today,"sent","","","","Send two sample reels"]]);
+    ["نور بیکری","",today,"sent","","","","Send two reels"]]);
   toast("Example file saved to your downloads");
 }
 function parseCSV(text){
@@ -9576,11 +9671,7 @@ themeBtn.addEventListener("click",()=>{const next=document.documentElement.datas
 paintTheme();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
   /* It copies every file for offline use, so it waits until the page itself has arrived */
-  const offlineCopy=()=>navigator.serviceWorker.register("sw.js").then(reg=>{
-    reg.addEventListener("updatefound",()=>{const nw=reg.installing;if(!nw)return;
-      nw.addEventListener("statechange",()=>{
-        if(nw.state==="installed"&&navigator.serviceWorker.controller)
-          toast("A new version is available. Refresh the page",()=>location.reload());});});
+  const offlineCopy=()=>navigator.serviceWorker.register("sw.js").then(()=>{
   }).catch(()=>{});
   if(document.readyState==="complete")offlineCopy();else window.addEventListener("load",offlineCopy,{once:true});
 }
@@ -9618,8 +9709,8 @@ document.addEventListener("click",e=>{
   else if(go.startsWith("open:"))openSection(go.slice(5));
 });
 /* An empty list always offers the next step. A page that brings its own button keeps it; a list emptied by a search or filter is left alone. */
-const EMPTY_STEPS={outreach:["outreach-list","Add a brand","#o-add"],inbox:["inbox-list","Log a message","#in-log-toggle"],
-  comments:["cm-list","Sign in to load comments","#comments-signin","Connect an account","connect"],competitors:["comp-mixed","Add a competitor","#comp-name"],
+const EMPTY_STEPS={outreach:["outreach-list","Add a brand","#o-add"],inbox:["inbox-list","Log message","#in-log-toggle"],
+  comments:["cm-list","Log comment","#cm-log-toggle","Connect an account","connect"],competitors:["comp-mixed","Add a competitor","#comp-name"],
   contacts:["crm-list","Add a contact","#crm-add-toggle"],team:["emp-list","Add a team member","#emp-add-btn"],library:["bio-list","Add a link","#bio-name"]};
 function offerNextStep(){
   const step=EMPTY_STEPS[currentSection],box=step&&document.querySelector("#"+step[0]+" .empty");
@@ -9649,8 +9740,10 @@ new MutationObserver(()=>{if(EMPTY_STEPS[currentSection]&&!stepTick)stepTick=req
     root.classList.toggle("kb-open",open);
     root.style.setProperty("--kb",(open?Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)):0)+"px"); /* what the keyboard covers of the page */
     if(!open)return;
-    const r=f.getBoundingClientRect(),low=vv.offsetTop+vv.height;
-    if(r.bottom>low-12||r.top<vv.offsetTop)f.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});};
+    const box=f.closest(".cm-compose"),t=box&&box.offsetHeight<vv.height-96?box:f; /* a reply box comes with its buttons when it fits */
+    const r=t.getBoundingClientRect(),low=vv.offsetTop+vv.height;
+    if(r.bottom>low-12||r.top<vv.offsetTop)t.scrollIntoView({block:r.height>vv.height*.6?"start":"center",behavior:"instant"});
+    clearTimeout(toastMove);toastMove=setTimeout(clearToast,250);}; /* a message with Undo does not lie on the field */
   vv.addEventListener("resize",check);
   document.addEventListener("focusout",()=>setTimeout(check,60));
   document.addEventListener("focusin",()=>setTimeout(check,60));
@@ -9892,7 +9985,10 @@ async function confirmBackendHost(what){
   let host="";try{host=new URL(backend.url).host}catch(e){toast("Invalid backend address. Start it with https://");return false;}
   let confirmed="";try{confirmed=localStorage.getItem("sm-backend-host")||""}catch(e){}
   if(confirmed===host)return true;
-  if(!(await askConfirm("Is this your own server?\n"+host+"\n"+what+" will be sent to it. Cancel if someone else gave you this address.",{okLabel:"Yes, it is mine"})))return false;
+  const inv=window.OmniTeam?.savedInvite();let invHost="";try{invHost=new URL(inv.be).host}catch(e){}
+  if(invHost===host){ /* an invited person has no server of their own */
+    if(!(await askConfirm("Do you know who invited you?\n"+what+" will be sent to "+host+".",{okLabel:"Yes, go on"})))return false;}
+  else if(!(await askConfirm("Is this your own server?\n"+host+"\n"+what+" will be sent to it. Cancel if someone else gave you this address.",{okLabel:"Yes, it is mine"})))return false;
   try{localStorage.setItem("sm-backend-host",host)}catch(e){}
   return true;
 }
@@ -10373,40 +10469,19 @@ function waUrl(){return cleanWaUrl(store.get("sm-whatsapp-url",""))||WA_DEFAULT_
 (function buildWhatsappPage(){
   const sec=document.getElementById("s-whatsapp"),mount=document.getElementById("wa-inbox-mount");if(!sec||!mount)return;
   mount.insertAdjacentHTML("beforebegin",'<h2 class="pagetitle"><span class="plat-select-ico wa-title-ico" id="wa-title-ico" aria-hidden="true"></span>WhatsApp</h2>'
-    +'<p class="sub">One shared inbox for every customer conversation.</p>');
-  const card=(t,d)=>'<div class="item"><div class="main"><div class="title">'+t+'</div><div class="desc">'+d+'</div></div></div>';
+    +'<p class="sub">One shared inbox for every customer chat.</p>');
   sec.insertAdjacentHTML("beforeend",
-    '<details id="wa-companion" class="wa-companion"><summary>Companion service setup</summary>'
-    +'<div class="wa-setup" data-wa-state="unchecked"><div class="wa-setup-head"><div><h2>Check service</h2>'
-    +'<p class="hintline">Saving this URL checks service reachability only. It does not connect the workspace inbox or verify your WhatsApp number.</p></div>'
-    +'<div id="wa-ready-action"></div></div>'
-    +'<div class="row row-end"><div class="grow2-200"><label class="flabel" for="wa-url">Service URL</label>'
-    +'<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="WhatsApp service URL" placeholder="http://localhost:4000"></div>'
+    '<details id="wa-companion" class="wa-companion"><summary>Service address</summary>'
+    +'<div class="wa-setup" data-wa-state="unchecked"><div class="row row-end"><div class="grow2-200"><label class="flabel" for="wa-url">Address from your server owner</label>'
+    +'<input id="wa-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://whatsapp.yourbusiness.com"></div>'
     +'<button type="button" class="btn" data-act="saveWhatsAppUrl" data-ev="click" data-args=\'["$this"]\'>Save and check</button>'
-    +'<button type="button" class="ghost" data-act="checkWhatsApp" data-ev="click" data-args=\'["$this"]\'>Check again</button></div>'
-    +'<div class="desc statusline" id="wa-status" role="status">Status not checked</div><div class="list" id="wa-facts"></div></div>'
-    +'<details class="wa-guide" id="wa-setup-guide"><summary>Set up the WhatsApp tool</summary><ol class="steps">'
-    +'<li>In a terminal, open the tool folder: <code>cd whatsapp-tool</code></li>'
-    +'<li><code>npm install</code>, then <code>npm run build</code></li>'
-    +'<li>Copy <code>apps/api/.env.example</code> to <code>apps/api/.env</code> and set <code>OWNER_EMAIL</code>, <code>OWNER_PASSWORD</code> and <code>JWT_SECRET</code> in that file</li>'
-    +'<li><code>npm start</code>. The dashboard opens at <code>http://localhost:4000</code>.</li>'
-    +'<li>Ask the person who runs your server to link the companion to this workspace.</li>'
-    +'<li>In the companion dashboard, connect and verify your WhatsApp Business number through Meta Cloud API before using live messaging.</li></ol>'
-    +'<div id="wa-manual-action"><a class="ghost" id="wa-open" href="http://localhost:4000/" target="_blank" rel="noopener noreferrer">Open dashboard</a></div></details>'
-    +'<details class="wa-guide"><summary>What the companion inbox can do</summary><div class="list">'
-    +card("Owner inbox","Your team reads and replies above. Orders and automation are in the companion.")
-    +card("Reply drafts","In draft mode, approve replies before they are sent.")
-    +card("Shopping in chat","Customers can browse products and build a cart in WhatsApp. Orders need your confirmation.")
-    +card("Payment review","Compare the payment screenshot against the order amount and time. Orders need approval.")
-    +card("Voice notes and photos","Review voice notes and match photos to your catalog.")
-    +card("Manual takeover","Taking over pauses automation. A manual reply does not resume it. Resume allows the companion\u2019s configured rules again.")
-    +card("Reply language","Set the reply language in the companion dashboard.")
-    +'</div></details><p class="sub">Service reachability does not confirm a connected number or message delivery. See <code>whatsapp-tool/README.md</code> for details.</p></details>'
-    +'<details class="wa-companion"><summary>Agent preferences on this device</summary><div class="panel formcard">'
-    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Agent name</label><input id="wa-agent" aria-label="Agent name" placeholder="Name customers see"></div>'
-    +'<div><label class="flabel" for="wa-limit">Daily message limit</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" aria-label="Daily message limit" placeholder="e.g. 200" class="w170"></div></div>'
-    +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save settings</button></div></div>'
-    +'<p class="sub">Saved here for reference. Set the live values in the companion dashboard. A person can take over any chat.</p></details>'
+    +'<a class="ghost" id="wa-open" href="#whatsapp" target="_blank" rel="noopener noreferrer" hidden>Open dashboard</a></div>'
+    +'<div class="desc statusline" id="wa-status" role="status">Not checked yet</div><div class="list" id="wa-facts"></div></div></details>'
+    +'<details class="wa-companion"><summary>Your name and daily limit</summary><div class="panel formcard">'
+    +'<div class="row mb4"><div class="grow200"><label class="flabel" for="wa-agent">Your name, for team notes</label><input id="wa-agent" maxlength="80" autocomplete="off" placeholder="Hira"></div>'
+    +'<div><label class="flabel" for="wa-limit">Messages a day</label><input id="wa-limit" type="number" min="1" max="10000" inputmode="numeric" placeholder="No limit" class="w170"></div></div>'
+    +'<div class="row"><button type="button" class="btn" data-act="saveWhatsapp" data-ev="click">Save</button></div></div>'
+    +'<p class="sub">You are asked before you go over the limit. It counts messages you mark as sent.</p></details>'
     +'<p class="wa-related"><button type="button" class="plain" data-act="openSection" data-ev="click" data-args=\'["inbox"]\'>Open Messages</button> <span class="meta-text">Instagram, Facebook and other DMs are there.</span></p>');
 })();
 function paintWaStatus(text,facts,state="unavailable"){
@@ -10414,14 +10489,9 @@ function paintWaStatus(text,facts,state="unavailable"){
   if(panel){
     panel.dataset.waState=state;
     panel.querySelector('[data-act="saveWhatsAppUrl"]').disabled=state==="checking";
-    panel.querySelector('[data-act="checkWhatsApp"]').disabled=state==="checking"||state==="unsaved";
   }
   const action=document.getElementById("wa-open");
-  const location=document.getElementById(state==="reachable"?"wa-ready-action":"wa-manual-action");
-  if(action){
-    action.hidden=state==="unsaved";
-    if(location&&action.parentElement!==location)location.append(action);
-  }
+  if(action)action.hidden=state==="unsaved"||state!=="reachable"&&!cleanWaUrl(store.get("sm-whatsapp-url",""));
   const st=document.getElementById("wa-status"),box=document.getElementById("wa-facts");
   if(st)st.textContent=text;
   if(box)box.innerHTML=(facts||[]).length?`<dl class="facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:"";
@@ -10437,10 +10507,10 @@ function paintWaServiceAddressEdit(){
   if(waServiceAddressEdited()){
     if(state!=="unsaved"){
       waCheckSeq++;
-      paintWaStatus("Service URL changed. Choose Save and check to test this address.",null,"unsaved");
+      paintWaStatus("New address. Choose Save and check.",null,"unsaved");
     }
   }else if(state==="unsaved"){
-    paintWaStatus("Saved service URL restored. Choose Check again to test it.",null,"unchecked");
+    paintWaStatus("Not checked yet",null,"unchecked");
   }
 }
 waUrlField.addEventListener("input",paintWaServiceAddressEdit);
@@ -10449,7 +10519,10 @@ async function checkWhatsApp(){
   if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
   const base=waUrl(),seq=++waCheckSeq;
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+  if(open)open.href=base+"/";
+  if(!cleanWaUrl(store.get("sm-whatsapp-url",""))&&!WA_LOCAL_HOSTS.includes(location.hostname)){ /* only a copy on this computer can have the service beside it */
+    document.getElementById("wa-companion").open=true;waUrlField.focus();
+    return paintWaStatus("Add the address first. Your server owner has it.",null,"unchecked");}
   paintWaStatus("Checking…",null,"checking");
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),5000);
   try{
@@ -10458,67 +10531,78 @@ async function checkWhatsApp(){
     if(seq!==waCheckSeq)return;
     if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
     if(d?.service!=="whatsapp-automation-tool-api"||!["live","stub"].includes(d.mode)||!["ready","not_ready"].includes(d.status)){
-      paintWaStatus("The address did not return a WhatsApp readiness response. Check the service base URL and try again.");
+      paintWaStatus("This is not the address of a WhatsApp service. Check it and try again.");
       return;
     }
     if(!r.ok||d.status!=="ready"){
-      paintWaStatus("WhatsApp service is not ready. Check the service and database, then try again.");
+      paintWaStatus("The service is on, but not ready yet. Ask your server owner.");
       return;
     }
     const live=d.mode==="live",checks=d.checks||{};
     const warnings=Array.isArray(d.configWarnings)?d.configWarnings.filter(w=>typeof w==="string").slice(0,3):[];
     paintWaStatus(
-      live?"Service is ready. Meta Cloud API settings are present; the number and message delivery are not verified.":"Service is ready in test mode. No live WhatsApp messages are sent.",
-      [["Mode",live?"Cloud API configured":"Test mode"],
-       ["Database",({ok:"OK",memory:"In-memory only; restarting clears data",error:"Error"})[checks.database]||"Unknown"],
-       ["AI assistant",({fixture:"Sample replies only",live:"Live assistant configured",off:"Off"})[checks.aiMode]||"Unknown"],
-       ["Store",checks.storeBackend==="fixture"?"Sample products only":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Store configured; availability not checked":"Unknown")],
-       ["Reply approval","Check the reply approval settings in the companion dashboard."]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
+      live?"The service is ready. Send yourself a message to test the number.":"The service is ready in test mode. It sends no real messages yet.",
+      [["Mode",live?"Official connection":"Test mode"],
+       ["Database",({ok:"OK",memory:"Cleared when the service restarts",error:"Error"})[checks.database]||"Unknown"],
+       ["AI assistant",({fixture:"Not set up",live:"On",off:"Off"})[checks.aiMode]||"Unknown"],
+       ["Store",checks.storeBackend==="fixture"?"Not set up":(["http","shopify","woocommerce","live"].includes(checks.storeBackend)?"Set up":"Unknown")],
+       ["Reply approval","Set in the dashboard"]].concat(warnings.map(w=>["Service warning",w.slice(0,200)])),"reachable");
   }catch(e){
     if(seq!==waCheckSeq)return;
     if(waServiceAddressEdited()){paintWaServiceAddressEdit();return;}
-    paintWaStatus("Service unavailable ("+base+"). Check the address and make sure the service is running, then try again.");
+    paintWaStatus("The service does not answer. Check the address, or ask your server owner.");
   }finally{clearTimeout(timer);}
 }
 function saveWhatsAppUrl(){
   const el=document.getElementById("wa-url"),raw=el.value.trim(),clean=cleanWaUrl(raw);
-  if(raw&&!clean){el.focus();return toast("Use an HTTPS base URL or local HTTP (localhost or 127.0.0.1), without a login, query or fragment.");}
+  if(raw&&!clean){el.focus();return toast("Enter the full address, like https://whatsapp.yourbusiness.com");}
   if(!store.set("sm-whatsapp-url",clean))return;
-  el.value=clean||WA_DEFAULT_URL;
-  toast(clean?"Service URL saved.":"Default service URL restored.");
+  el.value=clean;
+  toast(clean?"Address saved":"Address removed");
   return checkWhatsApp();
 }
 function renderWhatsapp(){
   const s=store.get("sm-whatsapp",{});const set=(id,val)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=val||"";};
   set("wa-agent",s.agent);set("wa-limit",s.limit);
   const base=waUrl(),url=document.getElementById("wa-url");
-  if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=base;
+  if(url&&document.activeElement!==url&&document.querySelector(".wa-setup")?.dataset.waState!=="unsaved")url.value=cleanWaUrl(store.get("sm-whatsapp-url",""));
   const open=document.getElementById("wa-open");
-  if(open){open.href=base+"/";open.textContent=WA_LOCAL_HOSTS.includes(new URL(base).hostname)?"Open local dashboard":"Open dashboard";}
+  if(open)open.href=base+"/";
 }
 function saveWhatsapp(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():"";};
   const limit=Math.min(10000,Math.max(0,parseInt(g("wa-limit"),10)||0));
   if(!store.set("sm-whatsapp",{...store.get("sm-whatsapp",{}),agent:g("wa-agent").slice(0,80),limit:limit||""}))return;
-  toast("Agent preferences saved");
+  toast("Saved");
 }
 /* Connected comments page and the app bridge used by meta-inbox.js, yt-comments.js and listening.js. */
 window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId:()=>workspaceId,getSessionEpoch:()=>authEpoch});
+/* A small dialog with one title and an X. On a phone it is a sheet at the bottom. */
+function inboxDialog(id,titleId,title,body){
+  const d=document.createElement("dialog"),pad=document.createElement("div");
+  d.id=id;d.className="ask post-dialog inbox-dlg";d.setAttribute("aria-labelledby",titleId);pad.className="ask-pad";
+  pad.innerHTML='<div class="inbox-dlg-head"><h2 class="sheet-title" id="'+titleId+'">'+title+'</h2><button type="button" class="acc-pop-x" data-inbox-close aria-label="Close">&times;</button></div>';
+  pad.appendChild(body);d.appendChild(pad);
+  /* A press beside it, on the X or on a link to another page closes it */
+  d.addEventListener("click",e=>{if(e.target===d||e.target.closest('[data-inbox-close],a[href^="#"],[data-act="openSettings"]'))d.close();});
+  return d;
+}
+window.addEventListener("popstate",()=>document.querySelectorAll(".inbox-dlg[open]").forEach(d=>d.close()));
 (function buildCommentsPage(){
   const inboxEl=document.getElementById("s-inbox");
-  const title=inboxEl?.querySelector(".pagetitle"),sub=inboxEl?.querySelector(".pagetitle ~ .sub");
-  if(title&&sub&&!inboxEl.querySelector(".pagehead")){
+  const title=inboxEl?.querySelector(".pagetitle"),menuBtn=(label,act,args,id)=>inboxMenuItem(label,act,args,id?' id="'+id+'"':"");
+  if(title&&!inboxEl.querySelector(".pagehead")){
     const head=document.createElement("div"),inner=document.createElement("div"),acts=document.createElement("div");
     head.className="pagehead inbox-pagehead";acts.className="inbox-head-actions";
-    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["dm"]\'>+ Log message</button>'
-      +'<button type="button" class="ghost small" id="in-sources-jump" data-act="jumpInboxSources" data-ev="click" data-args=\'["dm"]\'>Connected sources</button>';
-    title.before(head);head.append(inner,acts);inner.append(title,sub);
+    acts.innerHTML='<button type="button" class="btn small inbox-log-btn" id="in-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["dm"]\'>Log message</button>'
+      +inboxDots("More for Messages",menuBtn("Load new messages","loadConnectedInbox",[],"in-load")+menuBtn("Connected accounts","jumpInboxSources",["dm"],"in-sources-jump")+menuBtn("Export CSV","exportInbox",["dm"]));
+    title.before(head);head.append(inner,acts);inner.append(title);
   }
   const addDet=document.getElementById("in-add");
   if(addDet){
-    addDet.classList.add("inbox-log-drawer");
-    addDet.addEventListener("toggle",()=>["in-log-toggle","cm-log-toggle"].forEach(id=>{const b=document.getElementById(id);
-      if(b)b.setAttribute("aria-expanded",String(addDet.open&&!!b.closest(".section")?.contains(addDet)));}));
+    addDet.classList.add("inbox-log-form");addDet.open=true;
+    document.body.appendChild(inboxDialog("in-log-dlg","in-log-title","Log message",addDet));
+    document.getElementById("in-kind").parentElement.classList.add("in-kind-wrap"); /* fixed by the page it was opened from */
     addDet.querySelector('#in-kind option[value="comment"]').textContent="Comment";
     const add=addDet.querySelector('[data-act="addInbox"]');
     if(add&&!document.getElementById("in-post")){
@@ -10538,12 +10622,16 @@ window.OmniAppHooks=Object.freeze({beFetch,getBackend:()=>backend,getWorkspaceId
     dmBar.before(ws);
     listPane.append(dmBar,dmList);
     ws.append(listPane,detailPane);
-    ws.after(dock);
+    ws.after(inboxDialog("in-sources-dlg","in-sources-title","Connected accounts",dock));
   }
   const section=document.createElement("section");
   section.id="s-comments";section.className="section";
-  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2><p class="sub">Every comment under the post it belongs to</p></div><div class="cm-head-acts"><button type="button" class="ghost small inbox-log-btn" id="cm-log-toggle" aria-expanded="false" aria-controls="in-add" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button><button type="button" class="ghost small" id="cm-sources-jump" aria-expanded="false" aria-controls="cm-sources">Sources and listening</button></div></div><div class="cm-sources" id="cm-sources" hidden><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in for Comments</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">New</option><option value="replied">Answered</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Any date</button></div></div></div><div class="cm-bar-end"><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="icon-btn" id="cm-read-all" aria-label="Mark all as read" title="Mark all as read"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10l8-6 8 6v10H4zM4 10l8 6 8-6"/></svg></button><button type="button" class="icon-btn" id="cm-refresh" aria-label="Load new comments" title="Load new comments"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M4 4v4h4M20 20v-4h-4"/></svg></button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span></div><div class="cm-list" id="cm-list"></div></div></div>';
+  section.innerHTML='<div class="pagehead cm-head"><div><h2 class="pagetitle" id="comments-title" tabindex="-1">Comments</h2></div><div class="cm-head-acts"><button type="button" class="btn small inbox-log-btn" id="cm-log-toggle" aria-haspopup="dialog" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button>'
+    +inboxDots("More for Comments",'<button type="button" role="menuitem" id="cm-refresh">Load new comments</button>'+menuBtn("Comment sources","jumpInboxSources",["comment"],"cm-sources-jump")+menuBtn("Social listening","jumpInboxSources",["comment","listening"])+menuBtn("Export CSV","exportInbox",["comment"]))
+    +'</div></div><div class="cm-src" id="cm-src"><button type="button" class="ghost small" id="comments-signin" data-act="openSettings" data-ev="click" data-args=\'[true]\' hidden>Sign in to load</button><div class="inbox-sources-dock" id="comments-sources"></div></div><div class="cm-grid" id="inbox-workspace-comment"><div class="cm-rail" id="cm-rail" role="group" aria-label="Platforms"></div><div class="cm-main" id="inbox-detail-comment"><div class="cm-bar" role="group" aria-label="Filters"><div class="cm-seg" id="cm-seg" role="group" aria-label="Which comments"><button type="button" aria-pressed="true" data-cm="quick" data-ref="">All</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="open">Not answered</button><button type="button" aria-pressed="false" data-cm="quick" data-ref="mine">Mine</button></div><input id="cm-search" type="search" autocapitalize="off" spellcheck="false" autocomplete="off" aria-label="Search comments" placeholder="Search by word" data-act="debouncedRender" data-ev="input" data-args=\'["renderInbox"]\'><button type="button" class="ghost cm-phone" id="cm-more" aria-expanded="false" aria-controls="cm-filters">Filter</button><div class="cm-filters" id="cm-filters"><div class="cm-sheet-head"><b>Filter</b><button type="button" class="acc-pop-x" data-cm="filters-close" aria-label="Close">&times;</button></div><span class="flabel cm-phone">Platform</span><select class="cm-phone" id="cm-plat-pick" aria-label="Platform"></select><span class="flabel cm-phone">State</span><select id="cm-filter" aria-label="State" data-act="renderInbox" data-ev="change"><option value="">Any state</option><option value="new">Unread</option><option value="replied">Replied</option><option value="dm">Waiting for a DM</option><option value="later">With a reminder</option><option value="closed">Hidden or done</option></select><span class="flabel cm-phone" id="cm-accts-l">Account</span><div class="cm-accts" id="cm-accts" role="group" aria-label="Accounts"></div><div class="cm-pop-host"><button type="button" class="ghost" id="cm-dates" aria-expanded="false" aria-controls="cm-dates-pop">Any date</button><div class="cm-pop cm-dates-pop" id="cm-dates-pop" role="group" aria-label="Dates" hidden><label class="flabel" for="cm-from">From</label><input id="cm-from" type="date"><label class="flabel" for="cm-to">To</label><input id="cm-to" type="date"><button type="button" class="ghost small" id="cm-dates-clear">Clear dates</button></div></div><button type="button" class="btn cm-phone" id="cm-filters-ok" data-cm="filters-close">Show comments</button></div></div><div class="cm-count-row"><span id="cm-count" role="status"></span><span id="cm-chips"></span><span class="cm-loaded" id="cm-loaded"></span><button type="button" class="plain small" id="cm-read-all">Mark all read</button></div><div class="cm-list" id="cm-list"></div></div></div>';
   inboxEl.after(section);
+  const src=document.getElementById("cm-src");
+  if(src)section.appendChild(inboxDialog("cm-sources","cm-sources-title","Comment sources",src));
 })();
 function paintCommentsSignIn(){const b=document.getElementById("comments-signin");if(b)b.hidden=!!backend.token;}
 function renderAll(){
@@ -10669,7 +10757,7 @@ async function bulkDelete(){
   // reh jati thi aur wapis aa jati thi. Bulk mein team post nahi urti.
   const teamIds=new Set([...ids].filter(id=>{const p=posts.find(x=>x.id===id);return p&&p.workspace_id;}));
   const personalIds=new Set([...ids].filter(id=>!teamIds.has(id)));
-  if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Delete them one by one through the approval flow");
+  if(!personalIds.size)return toast("Team posts cannot be deleted in bulk. Use Delete in the menu of each post");
   const hiddenCount=[...personalIds].filter(id=>!lastVisiblePostIds.has(id)).length;
   if(!(await askConfirm("Delete "+plural(personalIds.size,"post","posts")+"?"
     +(hiddenCount?" "+hiddenCount+" of them are hidden by your filter.":"")
@@ -10687,14 +10775,54 @@ async function bulkDelete(){
     posts.push(...removedPosts.filter(x=>!have.has(x.id)));
     if(store.set("sm-posts",posts))refreshPostViews();});}
 function closeMoreMenus(focusBtn){
-  document.querySelectorAll(".more-menu").forEach(m=>m.hidden=true);
+  document.querySelectorAll(".more-menu").forEach(m=>{menuOnTop(m,false);m.hidden=true;});
   document.querySelectorAll('[aria-haspopup="menu"]').forEach(b=>b.setAttribute("aria-expanded","false"));
   if(focusBtn)focusBtn.focus({preventScroll:true});
 }
+/* On a phone every menu is a sheet in the browser's top layer: no bar, card or section edge can cover or cut it */
+function menuOnTop(m,on){
+  if(!m.showPopover)return;
+  if(on){m.popover="manual";m.classList.add("phone-sheet");if(!m.matches(":popover-open"))m.showPopover();}
+  else if(m.classList.contains("phone-sheet")){if(m.matches(":popover-open"))m.hidePopover();m.removeAttribute("popover");m.classList.remove("phone-sheet");}
+}
+/* The menus made with <details> follow the same rule */
+document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)"))return;
+  const m=[...d.children].find(x=>x.tagName!=="SUMMARY");if(!m||m.popover&&!m.classList.contains("phone-sheet"))return;
+  menuOnTop(m,d.open&&window.innerWidth<=760);},true);
+/* On the first page there is no earlier entry: Back must close the menu, not leave the app */
+document.addEventListener("toggle",e=>{if(e.newState==="open"&&e.target.matches?.(".phone-sheet,.ws-menu"))holdBack();},true);
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector("dialog[open]"))return;
+  const d=document.querySelector("details[open]:is(.ad-menu,.site-menu,.chat-more,.chat-filter,.wa-thread-more,.more-actions)");if(d){d.open=false;d.querySelector("summary").focus({preventScroll:true});}});
+/* A tap beside an open sheet only closes it. The browser would pass that tap on to the page below, onto any button there. */
+let sheetTap=false;
+document.addEventListener("pointerdown",e=>{const m=window.innerWidth<=760&&[...document.querySelectorAll(".phone-sheet:popover-open,.ws-menu:popover-open,.cx-pop:popover-open,.cx-panel:popover-open")].at(-1);
+  sheetTap=!!m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest("dialog[open],#toast"));},true);
+document.addEventListener("click",e=>{if(!sheetTap)return;sheetTap=false;e.preventDefault();e.stopPropagation();
+  document.querySelectorAll(".phone-sheet:popover-open").forEach(m=>{const d=m.closest("details");if(d)d.open=false;else if(m.id==="an-pop");else if(!m.matches(".more-menu"))m.dispatchEvent(new Event("sheet-close"));else closeMoreMenus(m.parentElement.querySelector('[aria-haspopup="menu"]'));});
+  const w=document.querySelector(".ws-menu:popover-open .ws-x");if(w)w.click();
+  if(document.querySelector(".cx-panel:popover-open"))togglePlatformDropdown(false);},true);
+/* The menu of a post says which post it belongs to. The picture and the X show only on a phone. */
+function menuHead(btn,menu){
+  const p=posts.find(x=>x.id===+btn.closest("[data-post-id]")?.dataset.postId);menu.querySelector(".q-menu-head")?.remove();
+  menu.querySelectorAll(".is-rest").forEach(b=>{b.hidden=true;});const all=menu.querySelector(".q-menu-all");if(all){all.hidden=false;all.setAttribute("aria-expanded","false");}
+  if(!p||menu.closest("#s-dashboard")&&window.innerWidth>760)return;
+  menu.insertAdjacentHTML("afterbegin",`<div class="q-menu-head">${postShot(p,"s")}<span class="q-menu-t"><b dir="auto">${esc(sliceChars(effectiveVariant(p).trim().split("\n")[0],90)||p.platform+" post")}</b><small>${esc(p.platform)}, ${esc(whenShort(p))}</small></span><button type="button" class="q-menu-x" aria-label="Close menu" data-act="closeMenuOf" data-ev="click" data-args='["$this"]'><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>`);
+}
+const menuFirst=menu=>[...menu.querySelectorAll("[role=menuitem],button:not(.q-menu-x)")].find(b=>b.getClientRects().length);
+function closeMenuOf(el){closeMoreMenus(el.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]'));}
+/* More inside a post menu: the other actions appear in its place */
+function showMenuRest(el){
+  const menu=el.closest(".more-menu"),rest=[...menu.querySelectorAll(".is-rest")];rest.forEach(b=>{b.hidden=false;});el.hidden=true;
+  if(window.innerWidth>760&&menu.closest("#s-queue"))placeMenu(menu.parentElement.querySelector('[aria-haspopup="menu"]'),menu);
+  rest[0]?.focus({preventScroll:window.innerWidth>760});rest[0]?.scrollIntoView({block:"nearest"});}
 function toggleMore(btn,id){
   const menu=btn.parentElement.querySelector(".more-menu");
-  const open=!menu.hidden;
-  if(menu.closest("#s-queue,#s-calendar")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
+  const open=!menu.hidden;if(!open)menuHead(btn,menu);
+  if(window.innerWidth<=760){closeMoreMenus();btn.setAttribute("aria-expanded",String(!open));if(open)return;if(toastBox)toastBox.classList.remove("show","action");
+    if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
+    menu.classList.remove("opens-up","opens-end");menu.style.removeProperty("--menu-max");menu.style.top=menu.style.right="";
+    menu.hidden=false;menuOnTop(menu,true);menuFirst(menu)?.focus({preventScroll:true});return;}
+  if(menu.closest("#s-queue,#s-calendar,.ws-dlg")){closeMoreMenus();menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));return open||placeMenu(btn,menu);}
   closeMoreMenus();
   menu.hidden=open;btn.setAttribute("aria-expanded",String(!open));
   if(!menu.hasAttribute("aria-label"))menu.setAttribute("aria-label",btn.getAttribute("aria-label")||"More actions");
@@ -10715,23 +10843,24 @@ function placeMenu(btn,menu){
     const right=document.documentElement.clientWidth-b.right,below=b.bottom+4+h<=H-8,above=b.top-4-h>=8;
     s.top=(below?b.bottom+4:above?b.top-4-h:Math.max(8,H-8-h))+"px";
     s.right=(below||above?right:right+b.width+4)+"px";}
-  const first=menu.querySelector("button");if(first)first.focus({preventScroll:true});
+  menuFirst(menu)?.focus({preventScroll:true});
 }
 ["scroll","resize"].forEach(n=>window.addEventListener(n,()=>{if(window.innerWidth>760&&document.querySelector(":is(#s-queue,#s-calendar) .more-menu:not([hidden])"))closeMoreMenus();},{passive:true}));
 document.addEventListener("click",e=>{
-  const item=e.target.closest(".more-menu [role=menuitem]");
+  const item=e.target.closest(".more-menu [role=menuitem]:not(.q-menu-all)"),open=document.querySelector(".more-menu:not([hidden])");
   if(item)closeMoreMenus(item.closest(".more-menu").parentElement.querySelector('[aria-haspopup="menu"]')); /* the choice is made: the menu closes and focus returns to its button */
-  else if(!e.target.closest(".acts"))closeMoreMenus();
+  else if(open&&!open.contains(e.target)&&!(open.parentElement.contains(e.target)&&e.target.closest('[aria-haspopup="menu"]')))closeMoreMenus(); /* anywhere but the menu and its own button */
 });
 document.addEventListener("keydown",e=>{
   const menu=document.querySelector(".more-menu:not([hidden])");
   if(!menu)return;
   const btn=menu.parentElement.querySelector('[aria-haspopup="menu"]');
-  const items=[...menu.querySelectorAll("button")];
+  const items=[...menu.querySelectorAll("button")].filter(b=>b.getClientRects().length);
   const i=items.indexOf(document.activeElement);
   if(e.key==="Escape"){e.preventDefault();closeMoreMenus(btn);}
   else if(e.key==="ArrowDown"){e.preventDefault();items[(i+1)%items.length].focus();}
   else if(e.key==="ArrowUp"){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
+  else if(e.key==="Home"||e.key==="End"){e.preventDefault();items.at(e.key==="Home"?0:-1).focus();}
   else if(e.key==="Tab"){closeMoreMenus();}
 });
 /* A list draws itself again after an action, and the button that was just pressed goes away with the old rows. The
@@ -10774,6 +10903,7 @@ function errorRow(title,msg,retry){
 // Onboarding: sirf jab kaam baqi ho, phir ghayab
 function renderOnboard(){
   const box=document.getElementById("onboard");if(!box)return;
+  if(backend.token&&(myRole==="editor"||myRole==="viewer")){box.innerHTML="";return;} /* connecting accounts is for owners and admins */
   let dismissed=false;try{dismissed=localStorage.getItem("sm-onboard-done")==="1"}catch(e){}
   // Issue 22/164: local nishaan asal connection nahi. Backend mode mein
   // provider-confirmed connection par done; local mein qadam nishaan ke
@@ -10784,7 +10914,7 @@ function renderOnboard(){
   const steps=[
     {done:realConnected||localMark,title:"Connect an account",sub:localMark?"Marked locally only. Log in so the backend confirms it.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
     {done:mine.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
-    {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:"Open queue",go:"queue"}];
+    {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:mine.length?"Open queue":"Write a post",go:mine.length?"queue":"composer"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML='<p class="hintline">Getting-started steps are hidden. '
     +'<button type="button" class="plain" data-act="reopenOnboard" data-ev="click">Show again</button></p>';return;}
@@ -10959,7 +11089,7 @@ function cmdData(){
   const items=[];
   /* Go to: built from the sidebar itself, so names, order and icons always match it */
   document.querySelectorAll("#nav button[data-s]:not([hidden])").forEach(b=>{
-    const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).trim();
+    const ic=b.querySelector("svg"),label=(b.getAttribute("title")||b.textContent).replace(/\s*\d+\+?\s*$/,"").trim();
     if(label)items.push({label,group:"Go to",icon:iconText(ic),run:()=>b.click()});});
   /* Settings come from the page itself, so a new setting is found without a second list. */
   const near=h=>{let out="";for(let n=h&&h.nextElementSibling,k=0;n&&!/^H[23]$/.test(n.tagName)&&k<6;n=n.nextElementSibling,k++)out+=" "+n.textContent.slice(0,240);return out;};
@@ -10972,7 +11102,7 @@ function cmdData(){
   act("Add a follower record","analytics log reach stats",()=>{openSection("analytics");focusStatForm("");});
   act("Add a competitor","rival",()=>{openSection("competitors");focusCompetitorForm();});
   const press=(s,id)=>()=>{openSection(s);document.getElementById(id)?.click();};
-  act("Log a message","dm inbox new message received",press("inbox","in-log-toggle"));
+  act("Log message","dm inbox new message received",press("inbox","in-log-toggle"));
   act("Add a contact","new lead customer person",press("contacts","crm-add-toggle"));
   act("Add a brand","new outreach first dm pitch",()=>{openSection("outreach");openOutreachAdd("one");});
   act("New campaign","ad ads add plan budget",()=>window.OmniCampaigns?.newCampaign());
@@ -10981,7 +11111,7 @@ function cmdData(){
   act("Add a team member","new invite staff employee",press("team","emp-add-btn"));
   act("Export backup","download save data",()=>exportData());
   act("Switch theme","dark light mode",()=>themeBtn.click());
-  act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
+  if(!matchMedia("(hover:none) and (pointer:coarse)").matches)act("Keyboard shortcuts","keys help",()=>shortcutsDlg.showModal());
   items.push(...(window.OmniWorkspaces?.commands()||[]));
   posts.slice().sort((a,b)=>b.id-a.id).forEach(p=>items.push({
     label:p.platform+": "+sliceChars(p.text,60) /* Cycle 21 (559) */,sub:STATUS_LABEL[p.status]+(p.date?", "+p.date:""),
@@ -11155,7 +11285,7 @@ function notifItems(){
       tag:call?"Call":"Follow-up",cls:"due",go:"outreach",ref:o.id,remind:{at:nine,title,body:sub+"."}});});
   const wa=store.get("sm-wa-tools",null);
   (Array.isArray(wa?.scheduled)?wa.scheduled:[]).forEach(f=>{const at=Date.parse(f&&f.at||"");if(!(at<=now))return;
-    const title="WhatsApp follow-up for "+(f.name||"a chat"),sub=cut(f.msg,90);
+    const title="WhatsApp reminder for "+(f.name||"a chat"),sub=cut(f.msg,90);
     add(needs,{id:"was-"+f.id+"-"+f.at,kind:"followups",icon:f.name||"WhatsApp",rank:3,t:at,title,sub,when:"Planned for "+dayName(localDate(new Date(at)))+", you send it yourself",
       tag:"Follow-up",cls:"due",go:"whatsapp",ref:f.chat,draft:String(f.msg||""),remind:{at,title,body:sub}});});
   const crm=store.get("sm-contacts",[]),dev=localDate();
@@ -11308,7 +11438,7 @@ function renderNotif(){
     +`<div class="nt-line"><span>${remindersOn()?"Alerts are on while OmniSocial is open":""}</span><button type="button" class="plain small" data-nt="go" data-go="inbox">Open Messages</button><button type="button" class="plain small" data-nt="prefs">Settings</button></div>`;
 }
 function openNotifPanel(){const panel=document.getElementById("notif-panel");if(!panel)return;
-  panel.hidden=false;notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
+  panel.hidden=false;holdBack();notifOpenRow="";notifShown={};renderNotif();document.getElementById("notif-list").scrollTop=0;
   document.getElementById("notif-btn")?.setAttribute("aria-expanded","true");
   (panel.querySelector(".notif-item")||panel).focus({preventScroll:true});}
 function closeNotif(back){const panel=document.getElementById("notif-panel");if(!panel||panel.hidden)return;
@@ -11410,14 +11540,15 @@ window.addEventListener("storage",e=>{
 });
 (function(){
   const btn=document.getElementById("profile-btn"),pop=document.getElementById("profile-pop");if(!btn||!pop)return;
-  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Local only. Data stays in this browser.</span></div></div><button type="button" class="pp-edit" role="menuitem" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
+  pop.innerHTML=`<div class="pp-head"><span class="sup sup-ava pp-ava" id="pp-ava" aria-hidden="true">Me</span><div class="pp-id"><b id="pp-name">Your name</b><span id="pp-status">Not signed in</span></div></div><button type="button" class="pp-edit" role="menuitem" data-pgo="rename">Edit name</button><div class="pp-list"><button type="button" role="menuitem" data-pgo="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Accounts</span></button><button type="button" role="menuitem" data-pgo="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Settings</span></button><button type="button" role="menuitem" data-pgo="backend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Server login</span></button><button type="button" role="menuitem" class="pp-theme" data-pgo="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>${esc(themeBtn.title)}</span></button><button type="button" role="menuitem" data-pgo="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keyboard shortcuts</span></button><button type="button" role="menuitem" id="pp-logout" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Log out</span></button></div><div class="pp-sep" role="separator"></div><div class="pp-list"><a role="menuitem" href="help.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help</span></a><a role="menuitem" href="privacy.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/></svg><span>Privacy</span></a><a role="menuitem" href="terms.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Terms</span></a></div>`;
   const initials=n=>(n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("")||"Me").toUpperCase();
   function paint(){const name=store.get("sm-profile-name","")||"";
     document.getElementById("pp-name").textContent=name||"Add your name";
     const ini=name?initials(name):"Me";document.getElementById("pp-ava").textContent=ini;btn.querySelector(".sup-ava").textContent=ini;
-    document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account")+(window.OmniSync?.words()?". "+OmniSync.words():""):"Local only. Data stays in this browser.");}
+    document.getElementById("pp-status").textContent=(appPrefs().role?appPrefs().role+". ":"")+(backend&&backend.token?"Signed in as "+(backend.email||"your backend account")+(window.OmniSync?.words()?". "+OmniSync.words():""):"Not signed in");const lo=document.getElementById("pp-logout");if(lo)lo.hidden=!(backend&&backend.token);}
   function toggle(force){const open=force!==undefined?force:pop.hidden;pop.hidden=!open;btn.setAttribute("aria-expanded",String(open));
-    if(open){paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
+    if(open){holdBack();paint();const f=pop.querySelector("button,a");if(f)f.focus();}}
+  document.getElementById("pp-logout").addEventListener("click",()=>{toggle(false);btn.focus();backendLogout();});
   btn.addEventListener("click",e=>{e.stopPropagation();toggle();});
   pop.addEventListener("click",e=>e.stopPropagation());
   document.addEventListener("click",()=>toggle(false));
@@ -11638,11 +11769,11 @@ function compDueList(){const d=compRemindDays(),ids=compSampleIds(),today=karach
 /* The user's own largest account on the same platform, from Analytics. Made-up numbers are never compared. */
 function compOwn(side){
   if(stats.length===0)return null;
-  return anGroups().filter(g=>compSide(g.platform)===side).map(g=>({name:g.account||g.platform,rows:g.rows.map(r=>({date:r.date,followers:Number(r.followers)||0})).filter(r=>r.followers>0)}))
+  return anGroups().filter(g=>compSide(g.platform)===side).map(g=>({g,name:g.account||g.platform,rows:g.rows.map(r=>({date:r.date,followers:Number(r.followers)||0})).filter(r=>r.followers>0)}))
     .filter(g=>g.rows.length).sort((a,b)=>b.rows[b.rows.length-1].followers-a.rows[a.rows.length-1].followers)[0]||null;
 }
-/* Own posts that went out, per week, over the last four weeks */
-function compOwnWeek(side){const from=addDaysISO(karachiDate(),-27),today=karachiDate();
+function compOwnWeek(side){const own=compOwn(side);if(own)return anOwnWeek(own.g,karachiDate());
+  const from=addDaysISO(karachiDate(),-27),today=karachiDate();
   return posts.filter(p=>p.status==="posted"&&p.date>=from&&p.date<=today&&compSide(basePlatform(p.platform))===side).length/4;}
 const compWeekly=c=>c.log.filter(r=>r.posts!==null).slice(-1)[0]?.posts??null;
 
@@ -11695,7 +11826,7 @@ function renderCompetitors(){
   preserveFocus(()=>{
     add.hidden=some&&!ui.adding;document.getElementById("comp-add-close").hidden=!some;
     document.getElementById("comp-acts").innerHTML=some?`${ui.adding?"":compAct("focusCompetitorForm","[]","Add competitor","ghost",' data-fkey="comp-add-open"')}${ui.tab==="posts"?compAct("openCompForm",'["idea",0]',"Save a post","btn"):ui.tab==="numbers"?compAct("openCompForm",'["all",0]',"Log numbers",ui.adding?"ghost":"btn"):""}
-      ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove sample competitors","clearCompSamples","[]",1]]:[])])}`:"";
+      ${kebabMenu("More for Competitors",[["Add several at once","openCompetitorAI","[]"],["Export numbers (CSV)","exportCompetitors",'["numbers"]'],["Export saved posts (CSV)","exportCompetitors",'["posts"]'],...(samples?[["Remove the starting list","clearCompStart","[]",1]]:[])])}`:"";
     band.hidden=!some;band.innerHTML=some?tab("numbers","Compare")+tab("posts","Posts that work",saved)+tab("gaps","Ideas for you"):"";
     top.hidden=ui.tab!=="numbers";mixed.hidden=ui.tab!=="posts";gaps.hidden=ui.tab!=="gaps";
     top.innerHTML=some?compNumbersHTML():compStartHTML();if(some)compPaintList();
@@ -11710,8 +11841,8 @@ document.getElementById("comp-band")?.addEventListener("keydown",e=>{
   if(to!==undefined){e.preventDefault();showCompTab(list[to],true);}});
 function setCompUi(k,v){if(!Object.hasOwn(compUi,k))return;compUi[k]=k==="days"?+v:k==="who"?numId(v)||"":v;if(k==="q")return compPaintList();renderCompetitors();}
 /* The sample accounts go, everything the user added or changed stays */
-function clearCompSamples(){const before=competitors.slice(),n=before.filter(compIsSample).length;if(!n)return;competitors=before.filter(c=>!compIsSample(c));
-  if(!saveCompetitors()){competitors=before;return;}renderCompetitors();toast(plural(n,"sample competitor","sample competitors")+" removed",()=>{competitors=[...before,...competitors.filter(c=>!before.includes(c))];saveCompetitors();renderCompetitors();});}
+function clearCompStart(){const before=competitors.slice(),n=before.filter(compIsSample).length;if(!n)return;competitors=before.filter(c=>!compIsSample(c));
+  if(!saveCompetitors()){competitors=before;return;}renderCompetitors();toast(plural(n,"competitor","competitors")+" removed",()=>{competitors=[...before,...competitors.filter(c=>!before.includes(c))];saveCompetitors();renderCompetitors();});}
 function clearCompFilters(){Object.assign(compUi,{plat:"",topic:"",q:"",fmt:"",who:"",ptopic:""});renderCompetitors();}
 
 /* ---- Compare ---- */
@@ -11735,20 +11866,21 @@ function compDueText(due){const n=compRemindDays();
   return due.length>1?due.length+" of "+competitors.length+" have no numbers from the last "+n+" days.":due[0].log.length?`The last numbers of ${due[0].name} are from ${compDay(compLast(due[0]).date)}.`:`${due[0].name} has no numbers yet.`;}
 function compNumbersHTML(){
   const ui=compUi,plats=compPlatforms(),topics=compAllTopics(),due=compDueList();
-  return `<div class="rv-say"><p>${compHeadline(compShown())}</p>${due.length?`<p class="rv-due">${esc(compDueText(due))}</p>`:competitors.every(compIsSample)?'<p class="rv-due sample">These are sample accounts. Add your own to replace them.</p>':""}</div>
+  return `<div class="rv-say"><p>${compHeadline(compShown())}</p>${due.length?`<p class="rv-due">${esc(compDueText(due))}</p>`:""}</div>
   <div class="rv-tools"><div class="seg" role="group" aria-label="Period">${[[30,"30 days"],[90,"90 days"],[0,"All"]].map(([d,l])=>`<button type="button" class="chipbtn" aria-pressed="${ui.days===d}" data-act="setCompUi" data-ev="click" data-args='["days",${d}]' data-fkey="comp-days-${d}">${l}</button>`).join("")}</div><span class="rv-gap"></span>
     ${competitors.length>7||ui.q?`<label class="rv-pick rv-find"><span class="sr-only">Search competitors</span><input type="search" value="${esc(ui.q)}" placeholder="Search" data-act="setCompUi" data-ev="input" data-args='["q","$value"]' data-fkey="comp-q"></label>`:""}
     ${plats.length>1?compSelect("plat","Platform",[["","All platforms"],...plats.map(([p,n])=>[p,p+" ("+n+")"])]):""}${topics.length&&competitors.length>7?compSelect("topic","Topic",[["","All topics"],...topics]):""}
     ${competitors.length>1?compSelect("sort","Sort by",[["followers","Most followers"],["growth","Fastest growth"],["old","Oldest numbers"],["name","Name"],["added","Newest first"]]):""}</div>
   <div class="v-split rv-split"><div class="v-sheet rv-list" id="comp-list"></div>${compWide.matches?'<div class="v-side v-sheet rv-side" id="comp-detail" role="region" aria-label="The chosen competitor"></div>':""}</div>`;
 }
-function compRow(c,max,from,ids,all){
-  const last=compLast(c),g=compChange(c.log,from),sample=!all&&ids.has(String(c.id)),days=last?daysSince(last.date):0,old=!ids.has(String(c.id))&&compRemindDays()>0&&last&&days>compRemindDays(),id=numId(c.id);
+function compRow(c,max,from,ids){
+  const last=compLast(c),g=compChange(c.log,from),days=last?daysSince(last.date):0,old=!ids.has(String(c.id))&&compRemindDays()>0&&last&&days>compRemindDays(),id=numId(c.id);
   return `<li><button type="button" class="rv-row" id="comp-${id}" data-fkey="comp-row-${id}" data-act="openCompetitor" data-ev="click" data-args='[${id}]'${compWide.matches?` aria-pressed="${compUi.sel===c.id}"`:' aria-haspopup="dialog"'}>
-    ${compFace(c)}<span class="rv-who"><b>${esc(c.name)}</b><span>${esc(compUnder(c))}${sample?" · Sample":""}${old?` · ${days} days old`:""}</span></span>
+    ${compFace(c)}<span class="rv-who"><b>${esc(c.name)}</b><span>${esc(compUnder(c))}${old?` · ${days} days old`:""}</span></span>
     ${last?`<span class="rv-bar" aria-hidden="true"><i data-dyn="width:${Math.max(1.5,last.followers/max*100)}%"></i></span><span class="rv-n"><b>${anBig(last.followers)}</b><span class="sr-only"> followers</span></span>${compGrow(g)}`:'<span class="rv-none">No numbers yet</span>'}</button></li>`;
 }
-const compGrow=g=>!g||g.pct===null?'<span class="rv-grow"><span class="sr-only">no change to show yet</span></span>':`<span class="rv-grow">${compPct(g.pct)}</span>`;
+const compSpan=()=>`<small>${compUi.days?compUi.days+" days":"all time"}</small>`;
+const compGrow=g=>!g||g.pct===null?'<span class="rv-grow"><span class="sr-only">no change to show yet</span></span>':`<span class="rv-grow">${compPct(g.pct)}${compSpan()}</span>`;
 const compMe='<span class="rv-me" aria-hidden="true">You</span>';
 function compOwnRow(side,own,max,from,platform){
   if(!own)return `<li class="rv-row you none">${compMe}<span class="rv-who"><span>No ${esc(side)} numbers of yours in Analytics</span></span><button type="button" class="ghost v-quiet" data-act="compLogOwn" data-ev="click" data-args='["${escArg(platform)}"]' aria-label="Add your own ${esc(side)} followers">Add yours</button></li>`;
@@ -11757,13 +11889,13 @@ function compOwnRow(side,own,max,from,platform){
 }
 function compPaintList(){
   const box=document.getElementById("comp-list");if(!box)return;
-  const list=compShown(),from=compFrom(),ids=compSampleIds(),all=competitors.every(c=>ids.has(String(c.id))),groups=new Map();
+  const list=compShown(),from=compFrom(),ids=compSampleIds(),groups=new Map();
   list.forEach(c=>{const s=compSide(c.platform);if(!groups.has(s))groups.set(s,[]);groups.get(s).push(c);});
   /* By size or by name, the platform with the most competitors stands first. Other orders start with their first row. */
   const parts=[...groups];if(/^(followers|name)$/.test(compUi.sort))parts.sort((a,b)=>b[1].length-a[1].length);
   if(list.length&&!list.some(c=>c.id===compUi.sel))compUi.sel=parts[0][1][0].id;
   box.innerHTML=list.length?parts.map(([side,rows],i)=>{
-    const own=compOwn(side),mine=own?own.rows[own.rows.length-1].followers:0,max=Math.max(1,mine,...rows.map(c=>compLast(c)?.followers||0)),html=rows.map(c=>({n:compLast(c)?.followers??-1,h:compRow(c,max,from,ids,all)}));
+    const own=compOwn(side),mine=own?own.rows[own.rows.length-1].followers:0,max=Math.max(1,mine,...rows.map(c=>compLast(c)?.followers||0)),html=rows.map(c=>({n:compLast(c)?.followers??-1,h:compRow(c,max,from,ids)}));
     /* In the list by size, the own account stands at its place between the others */
     let at=html.length;if(own&&compUi.sort==="followers"){at=html.findIndex(x=>x.n<mine);if(at<0)at=html.length;}
     html.splice(at,0,{h:compOwnRow(side,own,max,from,rows[0].platform)});
@@ -11828,15 +11960,15 @@ function compBoardHTML(){
   const ui=compUi,all=competitors.flatMap(c=>c.ideas.map(x=>({c,x}))).sort((a,b)=>(b.x.date||"").localeCompare(a.x.date||"")||b.x.id-a.x.id);
   if(!all.length)return `<div class="empty"><b>No posts saved yet</b> Save a competitor post that does well, then make your own version.<div class="emptyact">${compAct("openCompForm",'["idea",0]',"Save the first post","ghost")}</div></div>`;
   const fmts=COMP_FORMATS.filter(f=>all.some(({x})=>x.format===f)),who=competitors.filter(c=>c.ideas.length),topics=[...new Map(all.flatMap(({x})=>x.topics).map(t=>[normSearch(t),t]))].sort((a,b)=>a[1].localeCompare(b[1]));
-  const shown=all.filter(({c,x})=>(!ui.fmt||x.format===ui.fmt)&&(!ui.who||c.id===ui.who)&&compHasTopic(x.topics,ui.ptopic)),ids=competitors.every(compIsSample)?new Set():compSampleIds();
+  const shown=all.filter(({c,x})=>(!ui.fmt||x.format===ui.fmt)&&(!ui.who||c.id===ui.who)&&compHasTopic(x.topics,ui.ptopic));
   const chip=(v,l)=>`<button type="button" class="chipbtn" aria-pressed="${ui.fmt===v}" data-act="setCompUi" data-ev="click" data-args='["fmt","${v}"]' data-fkey="comp-fmt-${v}">${l}</button>`;
   return `<div class="rv-tools">${fmts.length>1?`<div class="rv-chips" role="group" aria-label="Format">${chip("","All")}${fmts.map(f=>chip(f,f)).join("")}</div>`:""}<span class="rv-gap"></span>${who.length>1?compSelect("who","Competitor",[["","All competitors"],...who.map(c=>[c.id,c.name])]):""}${topics.length?compSelect("ptopic","Topic",[["","All topics"],...topics]):""}</div>
-    ${shown.length?`<div class="v-tiles rv-board">${shown.map(({c,x})=>compPost(c,x,ids.has(String(c.id)))).join("")}</div>`:`<div class="empty"><b>No saved post fits</b> Choose another format, competitor or topic.<div class="emptyact">${compAct("clearCompFilters","[]","Show all")}</div></div>`}`;
+    ${shown.length?`<div class="v-tiles rv-board">${shown.map(({c,x})=>compPost(c,x)).join("")}</div>`:`<div class="empty"><b>No saved post fits</b> Choose another format, competitor or topic.<div class="emptyact">${compAct("clearCompFilters","[]","Show all")}</div></div>`}`;
 }
-function compPost(c,x,sample){
+function compPost(c,x){
   const a=`[${numId(c.id)},${numId(x.id)}]`,short=esc(sliceChars(x.text,60)),mark=`<span class="rv-mark">${platIcon(c.platform)}${x.date?esc(compDay(x.date)):esc(compSide(c.platform))}</span>`;
   return `<article class="v-tile rv-post">${compShot(c,x,mark)}
-    <div class="rv-post-b">${x.thumbSrc?`<h3 class="v-title">${esc(x.text)}</h3>`:""}<p class="v-meta">${esc(c.name)}, ${COMP_ONE[x.format]}${sample?", sample":""}</p>${x.stat?`<p class="rv-stat">${esc(x.stat)}</p>`:""}${x.why?`<p class="rv-because">${esc(x.why)}</p>`:""}</div>
+    <div class="rv-post-b">${x.thumbSrc?`<h3 class="v-title">${esc(x.text)}</h3>`:""}<p class="v-meta">${esc(c.name)}, ${COMP_ONE[x.format]}</p>${x.stat?`<p class="rv-stat">${esc(x.stat)}</p>`:""}${x.why?`<p class="rv-because">${esc(x.why)}</p>`:""}</div>
     <div class="acts rv-foot">${compAct("planLike",a,"Make my version","ghost",` aria-label="Make my version: ${short}"`)}${kebabMenu("More for the post: "+sliceChars(x.text,60),[["Save the idea to Library","compToLibrary",a],...(x.url?[["Open their post","openCompPost",a]]:[]),["Edit","openCompForm",`["idea",${numId(c.id)},"",${numId(x.id)}]`],["Remove","delCompIdea",a,1]])}</div>
     ${x.used?`<p class="v-status posted">Draft made on ${esc(compDay(x.used))}</p>`:""}</article>`;
 }
@@ -11867,7 +11999,7 @@ function compGapsHTML(){
       ${gaps.length?`<ul class="v-rows rv-topic-list">${shown.map(row).join("")}</ul>${gaps.length>8?compAct("setCompUi",`["more",${!compUi.more}]`,compUi.more?"Show fewer":"Show all "+gaps.length,"ghost v-quiet",' data-fkey="comp-more"'):""}`:`<div class="empty"><b>No topics yet</b> Add words such as pricing to a competitor. Here you see what you have not covered.<div class="emptyact">${compAct("openCompForm",`["edit",${numId((compById(compUi.sel)||competitors[0]).id)}]`,"Add topics")}</div></div>`}</section>
     <div class="v-side v-sheet rv-mix"><section><h3>Formats</h3>${theirs.length>=3?`<p class="v-meta">${!ours.length?"You have no dated posts from the last 90 days to compare with.":lead&&lead[1]-lead[2]>=10?`They make more ${COMP_MANY[lead[0]]} than you do.`:"Your mix is close to theirs."}</p><ul class="rv-pairs">${mix.map(([f,a,b])=>pair(f,a,b,maxMix,v=>v+"%",compFmtIcon(f))).join("")}</ul><p class="rv-note">Theirs: ${plural(theirs.length,"saved post","saved posts")}. Yours: ${plural(ours.length,"post","posts")} of the last 90 days.</p>`
       :`<p class="v-meta">Save three or more of their posts to compare formats. You have ${theirs.length}.</p>`}</section>
-    <section><h3>Posts a week</h3>${pace.length?`<ul class="rv-pairs">${pace.map(p=>pair(p.side,p.n,p.mine,maxPace,compWeek,platIcon(p.top.platform),p.top.name)).join("")}</ul><p class="rv-note">Theirs is what you logged. Yours is the average of the last four weeks, counted from posts marked Posted.</p>`
+    <section><h3>Posts a week</h3>${pace.length?`<ul class="rv-pairs">${pace.map(p=>pair(p.side,p.n,p.mine,maxPace,compWeek,platIcon(p.top.platform),p.top.name)).join("")}</ul><p class="rv-note">Theirs is what you logged. Yours too, or your average of the last four weeks.</p>`
       :'<p class="v-meta">Fill in "Posts in 7 days" when you log their numbers, and the comparison shows here.</p>'}</section></div></div>`;
 }
 function planGap(t){const g=compGaps().find(x=>normSearch(x.t)===normSearch(t)),p=g?.posts[0];return planTopic(p?p.x.text:t,p?p.c.platform:g?[...g.who.values()][0].platform:"",p?compKind(p.x.format):"other");}
@@ -11951,10 +12083,10 @@ function openCompForm(mode,id,said,iid){
   else if(mode==="log"){title="Numbers for "+c.name;save="Save numbers";shut="Done";const url=compIsSample(c)?"":compUrl(c);
     body=`<p class="sub">Read the number on their profile and write it here. 18.4K works too.${url?` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open profile</a>`:""}</p><div class="rv-3">${date}`
       +field("Followers","followers",`<input id="cf-followers" type="text" inputmode="decimal" autocomplete="off" required${compLast(c)?` placeholder="${fmtNum(compLast(c).followers)}"`:""}>`)+field("Posts in 7 days","posts",`<input id="cf-posts" type="text" inputmode="numeric" autocomplete="off" placeholder="Optional">`)+`</div>`
-      +(c.log.length?`<ul class="comp-log" aria-label="Saved records">${c.log.slice().reverse().slice(0,30).map(r=>`<li><span>${esc(compDay(r.date))}</span><b>${fmtNum(r.followers)}</b><span>${r.posts===null?"":plural(r.posts,"post","posts")}</span><button type="button" class="plain danger" data-comp-unlog="${esc(r.date)}" aria-label="Remove the record of ${esc(compDay(r.date))}">Remove</button></li>`).join("")}</ul>`:"");}
+      +(c.log.length?`<ul class="comp-log" aria-label="Saved records">${c.log.slice().reverse().slice(0,30).map(r=>`<li><span>${esc(compDay(r.date))}</span><b>${fmtNum(r.followers)}</b><span>${r.posts===null?"":plural(r.posts,"post","posts")}</span><button type="button" class="plain" data-comp-unlog="${esc(r.date)}" aria-label="Remove the record of ${esc(compDay(r.date))}">Remove</button></li>`).join("")}</ul>`:"");}
   else if(mode==="all"){title="Log numbers";save="Save numbers";const list=competitors.slice().sort((a,b)=>(compLast(a)?.date||"").localeCompare(compLast(b)?.date||"")||a.name.localeCompare(b.name));
     body=`<p class="sub">Open each profile, read the number, write it here. 18.4K works too. Leave a row empty to skip it.</p><div class="rv-all-top">${date}${list.some(compReadable)?'<button type="button" class="ghost" data-comp-read>Read the public ones for me</button>':""}</div>
-      <div class="rv-all-h" aria-hidden="true"><span>Followers</span><span>Posts in 7 days</span></div><ul class="rv-all">${list.map(k=>{const i=numId(k.id),last=compLast(k),url=compIsSample(k)?"":compUrl(k);return `<li data-comp-row="${i}">${compFace(k,k.platform)}<div class="rv-who"><b>${esc(k.name)}</b><span>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(k.name)}">${esc(k.handle||"Open profile")}</a>`:esc(k.handle||k.platform)}</span></div>
+      <div class="rv-all-h" aria-hidden="true"><span>Followers</span><span>Posts in 7 days</span></div><ul class="rv-all">${list.map(k=>{const i=numId(k.id),last=compLast(k),url=compIsSample(k)?"":compUrl(k);return `<li data-comp-row="${i}">${compFace(k,k.platform)}<div class="rv-who"><b>${esc(k.name)}</b><span>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the profile of ${esc(k.name)}">${esc(k.handle||"Open profile")}</a>`:esc(compUnder(k))}</span></div>
         <label><span>Followers</span><input data-k="followers" type="text" inputmode="decimal" autocomplete="off" aria-label="Followers of ${esc(k.name)}" placeholder="${last?fmtNum(last.followers):"0"}"></label><label><span>Posts in 7 days</span><input data-k="posts" type="text" inputmode="numeric" autocomplete="off" aria-label="Posts of ${esc(k.name)} in the last 7 days" placeholder="${compWeekly(k)??"-"}"></label>
         <p class="rv-row-note" role="status">${last?"Last: "+esc(compDay(last.date)):"No numbers yet"}</p></li>`;}).join("")}</ul>
       <label class="rv-remind">Remind me on this page when a number is older than <select id="cf-remind">${COMP_REMIND.map(([n,l])=>`<option value="${n}"${n===compRemindDays()?" selected":""}>${l}</option>`).join("")}</select></label>`;}
@@ -12128,7 +12260,7 @@ const anSigned=n=>n===null?"No new record":(n>0?"+":n<0?"-":"")+fmtNum(Math.abs(
 const anTopPosts=c=>c.done.filter(p=>p.result_reach||p.result_saves||p.result_clicks).sort((a,b)=>(b.result_reach||0)-(a.result_reach||0)||(b.result_saves||0)-(a.result_saves||0)).slice(0,5);
 const anByPlatform=c=>Object.entries(c.done.reduce((m,p)=>{m[p.platform]=(m[p.platform]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
 function analyticsReportMD(){
-  const c=anContext(true);if(!c.groups.length&&!c.done.length)return "";
+  const c=anContext();if(!c.groups.length&&!c.done.length)return "";
   const cell=s=>String(s).replace(/\|/g,"\\|"),none="not logged",brand=anBrand(),lines=["# "+(brand?brand+", social media report":"OmniSocial analytics report"),"",
     "Period: "+c.period+(c.days?", compared with "+anSpan(c.prevFrom,c.before):"")+". Accounts: "+(c.scope?anScopeNames(c.scope):"all")+". Made on "+anDay(c.now,true)+".","",anSentence(c),""];
   if(c.done.length)lines.push("## Posts published","",...anByPlatform(c).map(([p,n])=>"- "+p+": "+n),"");
@@ -12150,7 +12282,7 @@ function anBrand(){const all=store.get("sm-brands",[]),on=(Array.isArray(all)?al
 /* The logo from Settings > Brand, in the place of the initials. Another name typed for this report keeps the initials. */
 function anLogo(brand){const l=brand===anBrand()&&window.OmniBrand?.logoFor("#ffffff");return l?`<span class="an-paper-l${l.plate?" has-plate":""}"><img src="${esc(l.src)}" alt=""></span>`:"";}
 function anPaper(brand,note){
-  const c=anContext(true),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.own?anDay(c.before):c.days?c.days+" days ago":"the first record";
+  const c=anContext(),kpi=(l,v,s)=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`,ago=c.own?anDay(c.before):c.days?c.days+" days ago":"the first record";
   const d=(x,unit)=>x.cur===null?"":x.diff===null?"Nothing to compare yet":x.diff?(x.diff>0?"+":"-")+(unit?Math.abs(x.diff)+" "+unit:fmtNum(Math.abs(x.diff)))+(x.pct?" ("+x.pct+"%)":"")+" vs "+ago:"No change vs "+ago;
   const pts=c.groups.length?anSeries(c.groups,"followers",c.start,c.today):[],own=pts.filter(p=>!p.edge),top=anTopPosts(c),by=anByPlatform(c),max=by.length?by[0][1]:1;
   const table=(head,rows)=>`<table><thead><tr>${head.map((h,i)=>`<th scope="col"${i?' class="num"':""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>"<tr>"+r.map((v,i)=>i?`<td class="num">${v}</td>`:`<th scope="row">${v}</th>`).join("")+"</tr>").join("")}</tbody></table>`;
@@ -12166,7 +12298,7 @@ function anPaper(brand,note){
     <footer>Account numbers are the latest ones logged for each account. Posts are the ones marked Posted.</footer>`;
 }
 function printAnalytics(){
-  if(!anGroups(true).length&&!posts.some(p=>p.status==="posted"))return toast("Mark a post as Posted or log numbers first to make a report");
+  if(!anGroups().length&&!posts.some(p=>p.status==="posted"))return toast("Mark a post as Posted or log numbers first to make a report");
   let d=document.getElementById("an-report");
   if(!d){
     d=document.createElement("dialog");d.id="an-report";d.className="cmd an-rep";d.setAttribute("aria-labelledby","an-rep-t");
@@ -12271,7 +12403,7 @@ function parseCompetitorLines(text,defPlat){
       <div class="dp-grid" role="grid" aria-label="${MONTHS[view.m]} ${view.y}"><div class="dp-row" role="row">${weekOrder(DOW).map(d=>`<span class="dp-dow" role="columnheader">${d}</span>`).join("")}</div>${cells.map((o,i)=>{
         const out=o.m!==view.m,cls=["dp-day",out?"out":"",same(o,t)?"today":"",same(o,sel)?"sel":"",same(o,focus)?"focus":""].filter(Boolean).join(" ");
         return `${i%7?"":'<div class="dp-row" role="row">'}<button type="button" role="gridcell" class="${cls}" tabindex="${same(o,focus)?0:-1}" data-d="${iso(o.y,o.m,o.d)}" aria-label="${fmtLong(o.y,o.m,o.d)}" aria-selected="${same(o,sel)}"${inRange(o)?"":" disabled"}>${o.d}</button>${i%7===6?"</div>":""}`;}).join("")}</div>
-      <div class="dp-foot"><button type="button" class="dp-quick" data-dp="today">Today</button><button type="button" class="dp-quick" data-dp="tomorrow">Tomorrow</button><button type="button" class="dp-quick" data-dp="week">In a week</button>${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
+      <div class="dp-foot">${[["today","Today",0],["tomorrow","Tomorrow",1],["week","In a week",7]].filter(q=>inRange(addDays(t,q[2]))).map(([k,l])=>`<button type="button" class="dp-quick" data-dp="${k}">${l}</button>`).join("")}${input.required?"":'<button type="button" class="dp-quick dp-clear" data-dp="clear">Clear</button>'}</div>`;
   }
   function place(){const r=input.getBoundingClientRect(),w=Math.min(300,innerWidth-16);
     pop.style.width=w+"px";pop.classList.toggle("dp-sheet",innerWidth<=560);
@@ -12299,7 +12431,7 @@ function parseCompetitorLines(text,defPlat){
       addEventListener("resize",()=>{if(pop&&!pop.hidden&&input)place();});
       addEventListener("scroll",()=>{if(pop&&!pop.hidden&&input&&innerWidth>560)place();},true);}
     if(input===el&&!pop.hidden){close(true);return;}
-    const host=el.closest("dialog")||document.body;if(pop.parentNode!==host)host.appendChild(pop); /* a dialog covers everything outside it */
+    const host=el.closest("dialog,.phone-sheet")||document.body;if(pop.parentNode!==host)host.appendChild(pop); /* a dialog covers everything outside it */
     input=el;const cur=parse(el.value)||todayObj();focus={y:cur.y,m:cur.m,d:cur.d};view={y:cur.y,m:cur.m,d:1};
     paint();pop.hidden=false;place();const b=pop.querySelector(".dp-day.focus");if(b)b.focus({preventScroll:true});}
   function enhance(el){if(el.dataset.dp)return;el.dataset.dp="1";
@@ -12328,9 +12460,9 @@ document.getElementById("set-tz")?.addEventListener("change",e=>{
   if(src){setTzField(src,e.target.value);src.dispatchEvent(new Event("change"));}});
 /* One link for many posts, see client-approval.js */
 const sendToClient=from=>{closeMoreMenus();window.OmniClientApproval?.start(from);};
-const ACTIONS={stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,toggleAccDemo,openAccountPop,openConnectPop,closeAccPop,popConnect,toggleAnalyticsSample,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
-  openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
-  writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,clearCompSamples,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
+const ACTIONS={clearCompStart,exportInbox,noteInbox,reactInbox,markReplySent,readLiveChat,olderLiveChat,loadConnectedInbox,askLibPrompt,editMediaLink,approvePost,pausePosting,closeMenuOf,showMenuRest,stopRepeat,sendToClient,choosePerson,openQueuePost,openPostAccount,retryPost,reviewPost,pickCalView,openCalDay,toggleCalFilters,copyCalPlan,printCalPlan,saveWeekPlan,postDetails,markPosted,reschedulePost,rescheduleOverdue,bulkReschedule,bulkAssign,openSendingStatus,resultStep,openInboxContact,clearInboxFilters,pickInboxPost,setInboxPost,cancelInboxEdit,writeInboxReplyAi,toggleCalBestTimes,exportCalendarICS,clearCalFilters,calBestDay,scheduleCalDraftNextSlot,focusCompetitorForm,openAccountPop,openConnectPop,closeAccPop,popConnect,closeAccAdd,openAccAdd,setAccPlat,setAccKind,setAccShow,connectAccount,markAccount,editAccount,noteAccount,groupAccount,removeAccount,openAccountProfile,openAccountNumbers,disconnectAccount,addConnToList,renewAccount,toggleAccSync,connPick,connBack,connSearch,connByHand,openInvite,openInvites,closeInvPop,invLogin,invSetUp,invCopy,invCopyMessage,invCopyOld,invRenew,invCancel,setAnalyticsMetric,clearAnalyticsPlatform,openLog,discardDraft,exportAnalyticsReport,printAnalytics,openCompetitorAI,openEmployee,removeEmployee,jumpTo,setTheme,setInboxView,setInboxPlatform,openInboxChat,closeInboxChat,toggleInboxLog,jumpInboxSources,insertInboxQuickReply,copyInboxReply,copyCommentForDM,setInboxStatus,setInboxAccount,markAllSeen,setInboxReaction,editInboxReply,clearInboxReply,saveInboxReply,addCompetitor,delCompetitor,renderCompetitors,renderWhatsapp,saveWhatsapp,saveWhatsAppUrl,checkWhatsApp,openSettings,openQueueDay,claimLocalData,clearLocalForNewUser,copyPendingInvite,pruneSelection,editBio,editBuiltinItem,editCustomItem,editInboxAccount,editOutreachDate,loadShareLinks,moveBio,reopenOnboard,revokeShareLink,setOutreachStatus,useMediaInComposer,loadConnections,loadPublishQueue,loadTeam,pickPlatform,acceptInvite,addBio,addCustomItem,addInbox,addMediaLink,addOutreach,addPost,addStat,addTagSet,addUtm,backendAuth,backendLogout,backendPull,backendPush,bestTime,bulkAdd,bulkCopy,bulkDelete,bulkStatus,calDay,calMove,cancelEdit,changePassword,changeRole,clearQueueFilters,clearSelect,closeAndCmd,closeAndInbox,closeAndOpen,closeAndTheme,closeDialog,connectPlatform,copyAllPlatforms,copyBio,copyBioLink,copyPost,copyText,createWorkspace,cycleInbox,cycleStatus,debouncedRender,delBio,delCustomItem,delInbox,delMediaLink,delOutreach,delPost,delStat,disconnectPlatform,doCopySelected,dupPost,editOutreachNote,editPost,editPostResult,editStat,enableNotifications,exportAnalyticsCSV,exportCSV,exportData,focusStatForm,forgotPassword,hookHelp,importCSV,importData,inviteMember,loadMediaPreview,movePost,openCalPost,openSection,recyclePost,refreshLiveAnalytics,removeMember,renderAccounts,renderCal,renderConnect,renderInbox,renderOutreach,renderPosts,renderStats,replyInbox,resetWithToken,retryPublish,saveNote,selectAnalyticsPlatform,sendShareDecision,setAnalyticsRange,setCalView,setQueueFilter,sharePostLink,showMorePosts,skipOnboard,switchWorkspace,toggleAllPlatforms,toggleAllTimes,toggleMore,toggleQueueFilter,toggleRecycleOnly,toggleSelect,useTemplate,verifyEmailFlow,popMark,popLogin,clearAccFilters,openCompForm,planLike,planTopic,delCompIdea,compLogOwn,checkBioInput,bioToPost,toggleBio,pickBioSite,addBioSite,openBioSite,saveBioPage,downloadBioPage,loadBioOnline,publishBioPage,unpublishBioPage,copyBioOnline,newLibItem,useLibItem,copyLibItem,closeLibForm,pickPostedPost,savePostedPost,setLibFolder,setLibType,renameLibFolder,clearLibSearch,exampleCSV,confirmCSV,undoCSV,cancelCSV,downloadCsvProblems,postNow,selectAllShown,openOutreach,paintOutreachMode,openOutreachTemplates,saveOutreachTemplates,resetOutreachTemplate,pickOutreachTemplate,addOutreachTemplate,addOutreachStep,dropOutreachStep,firstOutreachTemplate,delOutreachTemplate,
+  openOutreachAdd,addOutreachPaste,addOutreachPeople,pickOutreachPerson,toggleOutreachFilters,startOutreachPicks,pickOutreach,pickAllOutreach,clearOutreachPicks,bulkOutreach,moveOutreachDate,archiveOutreach,openOutreachProfile,dropOutreachDraft,setOutreachPlan,
+  writeOutreachAi,pauseOutreach,saveOutreachCall,saveOutreachProposal,winOutreach,saveOutreachValue,loseOutreach,clearOutreachFilters,focusOutreachForm,copyOutreachMsg,resetOutreachMsg,markOutreachSent,saveOutreachIssue,saveOutreachReply,saveOutreachDetails,restartOutreach,stopOutreach,allowOutreach,allowOutreachBrand,moveOutreachToContacts,openOutreachContact,closeConnPop,connNoticeGo,connNoticeClose,connGoLogin,connGoWhatsApp,connEditApp,connCopyReturn,connCopySteps,connCopyAsk,connRemoveApp,openCompetitor,showCompTab,setCompUi,clearCompFilters,showCompPosts,openCompPost,closeCompAdd,planGap,gapToLibrary,compToLibrary,exportCompetitors,showCompetitor};
 function runAction(el,suffix){
   // Cycle 9 (249/267): aik element par do kaam hon (note focus+change)
   // to doosra data-act2 hai, duplicate attribute browser ignore kar deta
@@ -12510,8 +12642,6 @@ async function applyTryIt(){
           if(seenAcc.has(k))return false;seenAcc.add(k);return true;});
       if(cleanList.length||!savedList.length)PLATFORMS.splice(0,PLATFORMS.length,...cleanList); /* a damaged list never removes the accounts, an emptied one does */
     }}catch(e){}
-  /* The first installation had its list only in the code. Saved once, it also reaches the other devices of its owner. */
-  if(window.OmniDemoData&&!OmniDemoData.active()&&PLATFORMS.length&&localStorage.getItem("sm-accounts-list")===null)queueMicrotask(()=>persistAccounts());
   const persistAccounts=()=>store.set("sm-accounts-list",
     PLATFORMS.map(p=>({name:p.name,user:p.user,url:p.url||"",color:p.color||"#888"})));
   /* Saves the name, handle and note of one account. Returns what is wrong, or nothing when it is saved. */
@@ -12601,7 +12731,7 @@ async function applyTryIt(){
     if(e.target.id==="nav-inbox"){goInbox();return;}
     if(e.target.id==="reset-data-btn"){
       const many=!!window.OmniWorkspaces?.several(),wsName=many?window.OmniWorkspaces.current().name:"";
-      const typed=await askPrompt((many?"Delete everything in the workspace \""+wsName+"\"?":"Delete everything OmniSocial saved in this browser?")+" This cannot be undone, so save a backup first. Type DELETE to go on.");
+      const typed=await askDialog((many?"Delete everything in the workspace \""+wsName+"\"?":"Delete everything OmniSocial saved in this browser?")+" This cannot be undone, so save a backup first. Type DELETE to go on.",true,undefined,undefined,{okLabel:"Delete everything"});
       if(typed===null)return;
       if(typed.trim().toUpperCase()!=="DELETE")return toast("Nothing was cleared. Type DELETE to confirm.");
       window.OmniSync?.stop();

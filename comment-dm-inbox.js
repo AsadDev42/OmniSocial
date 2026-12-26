@@ -247,28 +247,28 @@
   }
   function answerHTML(x, r, n, card) {
     const id = x.id, last = r.last, site = siteName(x.platform), where = r.sent === true ? "On " + site : r.sent ? "Not confirmed, check " + site : "Saved here";
-    const menu = [["copy-reply", "Copy"], ...(last && r.sent !== true ? [["edit-reply", "Edit"]] : []), ...(last ? ["-", ["drop-reply", "Remove", 1]] : [])];
+    const menu = [["copy-reply", "Copy"], ...(last && r.sent !== true ? [["reply-sent", "Mark as sent"]] : []), ...(last && r.sent !== true ? [["edit-reply", "Edit"]] : []), ...(last ? ["-", ["drop-reply", "Remove", 1]] : [])];
     return `<div class="cm-c cm-mine">${face(x.account || card.account || "You", "", "s")}<div class="cm-c-main"><div class="cm-bub"><b>${esc(x.account || card.account || "You")}</b><p>${esc(r.text)}</p>${r.photo ? `<img class="cm-pic-sent" src="${esc(r.photo)}" alt="Picture of this reply">` : ""}</div>
       <div class="cm-line">${r.at ? when("", r.at) : ""}<span class="cm-where"${r.sent === true ? ' data-on' : ""}>${esc(where)}</span>${more({ ref: id + ":" + n, label: "your reply" }, menu)}</div></div></div>`;
   }
   const REACT_PAST = { like: "Liked", love: "Loved", heart: "Hearted", fav: "Favourited", up: "Upvoted", down: "Downvoted", dislike: "Disliked" };
   function commentHTML(x, all, card) {
     const id = x.id, i = all.byRow.get(id), site = siteName(x.platform), person = personOf(x), today = karachiDate(), name = who2(x), draft = x.draft && x.editing === undefined && inboxOpen.comment !== id;
-    const reacted = reactionLabel(x.platform, x.reaction, "comment"), likeOn = !!x.reaction, first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], likeName = likeOn ? REACT_PAST[x.reaction] || reacted : first[1];
-    const likeHelp = canDo(x, "like") ? (likeOn ? "Take the like back on " : "Like it on ") + site : likeOn ? "Noted here. Press to remove" : "Notes it here. Like it on " + site + " yourself";
+    const reacted = reactionLabel(x.platform, x.reaction, "comment"), likeOn = !!x.reaction, realLike = canDo(x, "like"), first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], likeName = likeOn ? REACT_PAST[x.reaction] || reacted : first[1];
+    const likeHelp = (likeOn ? "Take the like back on " : "Like it on ") + site;
     const gone = hiddenHere(x), reach = canDo(x, "hide"), del = canDo(x, "delete");
     const contact = String(x.sender || "").trim() ? inboxContact(x) : null, stop = !!contact?.optedOut;
-    const menu = [...(stop ? [] : [[i && i.state === "waiting" ? "dm-open" : "dm", "Send a DM"]]), ...(!stop && i && i.rule && i.state !== "suggest" ? [["dm-copy", "Copy the DM of the post"]] : []), ...(x.dm_sent ? [["dm-undo", "DM not sent yet"]] : i && i.state === "closed" ? [["dm-sent", "DM was sent in time"]] : []),
-      ...(String(x.sender || "").trim() ? [["contact", contact ? "Open in Contacts" : "Save as contact"]] : []), "-",
-      ["note", x.note ? "Edit the note" : "Add a note"], ["assign", person ? "Assign to someone else" : "Assign to a person"], ["remind", x.follow_up ? "Change the reminder" : "Set a reminder"], ...(x.follow_up ? [["reminded", "Reminder done"]] : []), "-",
-      x.status === "closed" ? ["reopen", "Reopen"] : ["done", "Mark as done"], x.status === "new" ? ["read", "Mark as read"] : ["unread", "Mark as new"], ["place", "Change post or account"], ...((PLATFORM_REACTIONS[x.platform] || []).length > 1 ? [["react", "Choose a reaction"]] : []), "-",
+    const menu = [...(stop ? [] : [[i && i.state === "waiting" ? "dm-open" : "dm", "Copy a DM and open " + site]]), ...(!stop && i && i.rule && i.state !== "suggest" ? [["dm-copy", "Copy the DM of the post"]] : []), ...(x.dm_sent ? [["dm-undo", "DM not sent yet"]] : i && i.state === "closed" ? [["dm-sent", "DM was sent in time"]] : []),
+      ...(String(x.sender || "").trim() ? [["contact", contact ? "Open in Contacts" : "Save contact"]] : []), "-",
+      ["assign", "Assign"], ["note", "Note and reminder"], ...(x.follow_up ? [["reminded", "Reminder done"]] : []), "-",
+      x.status === "closed" ? ["reopen", "Reopen"] : ["done", "Mark done"], x.status === "new" ? ["read", "Mark read"] : ["unread", "Mark unread"], ["place", "Change post or account"], ...(!realLike || (PLATFORM_REACTIONS[x.platform] || []).length > 1 ? [["react", "Note a reaction"]] : []), "-",
       ...(x.remote?.hidden ? (reach ? [["unhide-there", "Show on " + site + " again"]] : []) : reach ? [["hide-there", "Hide on " + site]] : []), ...(x.remote?.hidden ? [] : [x.hidden ? ["unhide", "Show in this list"] : ["hide", "Hide from this list"]]),
       ["delete", del ? "Delete on " + siteName(x.platform) : "Delete from this list", 1]];
-    const facts = [x.status === "closed" ? '<span class="cm-fact">Done</span>' : "", x.remote?.hidden ? `<span class="cm-fact">Hidden on ${esc(site)}</span>` : x.hidden ? '<span class="cm-fact">Hidden from this list</span>' : "",
+    const facts = [likeOn && !realLike ? `<span class="cm-fact">Noted here: ${esc(reacted || first[1])}</span>` : "", x.status === "closed" ? '<span class="cm-fact">Done</span>' : "", x.remote?.hidden ? `<span class="cm-fact">Hidden on ${esc(site)}</span>` : x.hidden ? '<span class="cm-fact">Hidden from this list</span>' : "",
       person ? `<span class="cm-fact">For ${hasIt(x) === "me" ? "you" : esc(person)}</span>` : "", x.follow_up ? `<span class="cm-fact${x.follow_up <= today ? " late" : ""}">Reminder ${esc(dayText(x.follow_up))}</span>` : "", draft ? `<span class="cm-fact">Draft: ${esc(sliceChars(x.draft.replace(/\s+/g, " "), 60))}</span>` : ""].filter(Boolean).join("");
     return `<article class="cm-c${x.status === "new" ? " is-new" : ""}${gone ? " is-hidden" : ""}" data-id="${id}" tabindex="-1" aria-label="Comment by ${esc(name)}">${face(name, card.none ? x.platform : "", "s")}<div class="cm-c-main">
-      <div class="cm-bub"><b>${esc(name)}</b>${x.status === "new" ? '<span class="cm-dot" role="img" aria-label="New"></span>' : ""}<p>${esc(x.message)}</p></div>
-      <div class="cm-line">${when(x.at, x.received_at)}${press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-likes-${id}">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
+      <div class="cm-bub"><b>${esc(name)}</b>${x.status === "new" ? '<span class="cm-dot" role="img" aria-label="Unread"></span>' : ""}<p>${esc(x.message)}</p></div>
+      <div class="cm-line">${when(x.at, x.received_at)}${!realLike ? (x.likes ? `<span class="cm-likes">${plural(x.likes, "like", "likes")}</span>` : "") : press("like", id, esc(likeName) + (x.likes ? ` <span class="cm-n" data-alive="count" data-alive-key="cm-likes-${id}">${x.likes}</span>` : ""), "cm-act", ` aria-pressed="${likeOn}" title="${esc(likeHelp)}"`)}${press("reply", id, "Reply", "cm-act", ` aria-label="Reply to ${esc(name)}"`)}${card.none ? press("place", id, "Choose the post", "cm-act") : ""}${more({ ref: id, label: "the comment by " + name }, menu)}</div>
       ${facts ? `<div class="cm-facts">${facts}</div>` : ""}${x.note ? `<p class="cm-note"><b>Note</b> ${esc(x.note)}</p>` : ""}${dmLine(x, i, all)}
       ${answers(x).map((r, n) => answerHTML(x, r, n, card)).join("")}${inboxOpen.comment === id ? composeHTML(card, x) : ""}</div></article>`;
   }
@@ -280,7 +280,7 @@
   function sendInfo(card, x) {
     const pic = x ? replyPic : ownPhoto, there = x ? canDo(x, "reply") && x.editing === undefined : canPost(card.r), direct = there && !pic, site = siteName(card.platform), noun = x ? "reply" : "comment", open = openText(card);
     return { direct, noun, label: direct ? (x ? "Reply" : "Comment") + " on " + site : open ? "Copy " + noun + " and " + open : "Copy " + noun,
-      hint: direct ? "Ctrl and Enter sends it" : pic && there ? "Add the picture on " + site + " yourself" : "Paste it on " + site + (x ? ". Enter only copies" : "") };
+      hint: direct ? "Ctrl and Enter sends it" : pic && there ? "Add the picture on " + site + " yourself" : "Paste it on " + site + " to send" };
   }
   function composeHTML(card, x) {
     const c = card.none ? { ...card, platform: x.platform, account: x.account || defaultAccountFor(x.platform), url: "" } : card, me = (x && x.account) || c.account, name = x ? who2(x) : "", s = sendInfo(c, x), pic = x ? replyPic : ownPhoto, ref = x ? x.id : c.key;
@@ -305,7 +305,7 @@
         <div class="cm-post">${thumb(c)}<p>${esc(sliceChars(c.text, 400)) || "Post without words"}</p></div>
         ${rule ? `<div class="cm-rule"><span><b>Comment to DM</b> ${esc(rule.on ? (rule.match === "any" ? "Any comment" : rule.words) : "Turned off")}. ${c.info.asked} asked, ${c.info.done} sent${c.info.waiting ? ", " + c.info.waiting + " waiting" : ""}</span><button type="button" class="plain small" data-post-part="comment-dm" data-post-ref="${numId(c.post.id)}" data-k="rule:${c.key}">Edit rule</button></div>` : ""}`;
     const foot = [rest > 0 ? press("more", c.key, "View " + plural(rest, "more comment", "more comments"), "plain small") : open && list.length > PER_CARD ? press("less", c.key, "Show fewer", "plain small") : "",
-      rows.some(x => x.status === "new") ? press("read-card", c.key, "Mark all as read", "plain small") : "",
+      rows.some(x => x.status === "new") ? press("read-card", c.key, "Mark these read", "plain small") : "",
       r && !c.none && (r.likes !== null || r.shares !== null || r.total !== null) ? `<span class="cm-nums">${n(r.likes, "like", "likes")}${n(r.shares, "share", "shares")}${n(r.total, "comment", "comments")}</span>` : ""].join("");
     return `<section class="v-sheet cm-card" data-key="${esc(c.key)}" aria-label="${esc(c.none ? "Comments without a post" : "Post: " + sliceChars(c.text || c.platform, 80))}">${head}<div class="cm-comments">${shown.map(x => x.own ? ownHTML(x.own, c) : commentHTML(x, all, c)).join("")}</div>${foot ? `<div class="cm-foot">${foot}</div>` : ""}
       ${c.none ? "" : ownOpen === c.key ? composeHTML(c) : `<div class="cm-own-row">${face(c.account, "", "s")}${press("own", c.key, "Comment as " + esc(c.account), "cm-field")}</div>`}</section>`;
@@ -313,10 +313,13 @@
 
   function paintRail(list) {
     const btn = (name, label, icon) => { const rows = name ? list.filter(x => x.platform === name) : list, fresh = rows.filter(x => x.status === "new").length, on = inboxPlat.comment === name;
-      return `<button type="button" class="cm-plat${on ? " on" : ""}${rows.length ? "" : " idle"}" aria-pressed="${on}" data-cm="platform" data-ref="${esc(name)}" data-k="platform:${esc(name)}"><span class="cm-plat-ico" aria-hidden="true">${icon}</span><span class="cm-plat-name">${esc(label)}</span>${fresh ? `<span class="cm-n" data-alive="count" data-alive-key="cm-new-${esc(name || "all")}" aria-label="${fresh} new">${fresh}</span>` : ""}</button>`; };
+      return `<button type="button" class="cm-plat${on ? " on" : ""}${rows.length ? "" : " idle"}" aria-pressed="${on}" data-cm="platform" data-ref="${esc(name)}" data-k="platform:${esc(name)}"><span class="cm-plat-ico" aria-hidden="true">${icon}</span><span class="cm-plat-name">${esc(label)}</span>${fresh ? `<span class="cm-n" data-alive="count" data-alive-key="cm-new-${esc(name || "all")}" aria-label="${fresh} unread">${fresh}</span>` : ""}</button>`; };
     const all = '<svg class="plat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
     const names = inboxRailPlatforms("comment").filter(n => !/WhatsApp|Telegram|Discord/.test(n) || list.some(x => x.platform === n)), has = n => list.some(x => x.platform === n) ? 0 : 1;
-    put($("cm-rail"), btn("", "All", all) + names.sort((a, b) => has(a) - has(b)).map(n => btn(n, n, platChip(n))).join(""));
+    names.sort((a, b) => has(a) - has(b));
+    put($("cm-rail"), btn("", "All", all) + names.map(n => btn(n, n, platChip(n))).join(""));
+    /* On a phone the platforms are a list in the filter sheet */
+    const sel = $("cm-plat-pick"); put(sel, '<option value="">All platforms</option>' + names.map(n => { const k = list.filter(x => x.platform === n).length; return `<option value="${esc(n)}">${esc(n)}${k ? " (" + k + ")" : ""}</option>`; }).join("")); if (sel) sel.value = inboxPlat.comment;
   }
   let allAccounts = false;
   function paintAccounts(list) {
@@ -324,8 +327,8 @@
     list.filter(x => x.account && (!inboxPlat.comment || x.platform === inboxPlat.comment)).forEach(x => { const k = accKey(x.platform, x.account); if (!seen.has(k)) seen.set(k, x); });
     [...accounts].forEach(k => { if (!seen.has(k)) accounts.delete(k); });
     const rows = [...seen], shown = allAccounts ? rows : rows.slice(0, 5), box = $("cm-accts");
-    box.hidden = rows.length < 2;
-    put(box, box.hidden ? "" : shown.map(([k, x]) => `<button type="button" class="cm-acct" aria-pressed="${accounts.has(k)}" data-cm="account" data-ref="${esc(k)}" data-k="account:${esc(k)}" aria-label="${esc(x.account + ", " + x.platform)}" title="${esc(x.account + ", " + x.platform)}">${face(x.account, x.platform, "s")}</button>`).join("")
+    box.hidden = rows.length < 2; $("cm-accts-l").hidden = box.hidden;
+    put(box, box.hidden ? "" : shown.map(([k, x]) => `<button type="button" class="cm-acct" aria-pressed="${accounts.has(k)}" data-cm="account" data-ref="${esc(k)}" data-k="account:${esc(k)}" aria-label="${esc(x.account + ", " + x.platform)}" title="${esc(x.account + ", " + x.platform)}">${face(x.account, x.platform, "s")}<span class="cm-acct-name">${esc(x.account)}</span></button>`).join("")
       + (rows.length > 5 ? press("accounts", "", allAccounts ? "Fewer" : "+" + (rows.length - 5), "plain small", ` aria-label="${allAccounts ? "Show fewer accounts" : "Show " + (rows.length - 5) + " more accounts"}"`) : ""));
     box.classList.toggle("has-pick", accounts.size > 0);
   }
@@ -336,23 +339,24 @@
     const f = $("cm-filter"), later = f.querySelector('[value="later"]'); later.hidden = later.disabled = f.value !== "later" && !list.some(x => x.follow_up);
     const d = $("cm-dates"), on = pick.from || pick.to; d.textContent = !on ? "Any date" : pick.from && pick.to ? (pick.from === pick.to ? big(dayText(pick.from)) : big(dayText(pick.from)) + " to " + dayText(pick.to)) : pick.from ? "From " + dayText(pick.from) : "Until " + dayText(pick.to);
     d.classList.toggle("on", !!on); $("cm-from").value = pick.from; $("cm-to").value = pick.to; $("cm-from").max = $("cm-to").max = karachiDate();
-    const n = [state(), accounts.size, on].filter(Boolean).length; $("cm-more").textContent = n ? "Filter, " + n + " on" : "Filter"; $("cm-more").classList.toggle("on", n > 0);
+    const n = [state(), accounts.size, on, window.innerWidth <= 760 && inboxPlat.comment].filter(Boolean).length; $("cm-filters-ok").textContent = "Show " + plural(shown.length, "comment", "comments"); $("cm-more").textContent = n ? "Filter, " + n + " on" : "Filter"; $("cm-more").classList.toggle("on", n > 0);
     const fresh = list.filter(x => x.status === "new" && !hiddenHere(x)).length;
-    const text = !list.length ? "" : narrowed() ? shown.length + " of " + plural(list.length, "comment", "comments") : plural(shown.length, "comment", "comments") + (fresh ? ", " + fresh + " new" : ""); if ($("cm-count").textContent !== text) $("cm-count").textContent = text;
+    const text = !list.length ? "" : narrowed() ? shown.length + " of " + plural(list.length, "comment", "comments") : plural(shown.length, "comment", "comments") + (fresh ? ", " + fresh + " unread" : ""); if ($("cm-count").textContent !== text) $("cm-count").textContent = text;
     const p = onlyPost && posts.find(q => q.id === onlyPost);
     put($("cm-chips"), (p ? `<span class="cm-only">On “${esc(sliceChars(postTitle(p), 40).trim())}”</span>` : "") + (narrowed() && list.length ? press("clear", "", "Clear filters", "plain small") : ""));
     const last = recs.filter(r => r.id.startsWith("acc:") && r.ws === workspaceId && r.loaded).map(r => r.loaded).sort().pop();
     $("cm-loaded").textContent = busy ? "Loading" : last && signedIn() ? "Loaded " + (dayOf.format(new Date(last)) === karachiDate() ? clock.format(new Date(last)) : fullTime(last)) : "";
     sec.querySelectorAll(".cm-bar,.cm-count-row").forEach(e => { e.hidden = !list.length; });
-    $("cm-read-all").disabled = !shown.some(x => x.status === "new"); $("cm-refresh").disabled = busy;
+    $("cm-read-all").disabled = !shown.some(x => x.status === "new"); $("cm-refresh").disabled = busy; $("cm-refresh").hidden = !signedIn();
   }
   function emptyHTML(list) {
     const f = state(), box = (title, text, acts) => `<div class="empty"><b>${title}</b>${text}<div class="cm-empty-acts">${acts}</div></div>`;
-    if (!list.length) return box("No comments yet", "Load them from Instagram, Facebook or YouTube, or log one by hand", '<button type="button" class="btn small" data-cm="load" data-ref="" data-k="load:">Load comments</button>');
+    if (!list.length) return signedIn() ? box("No comments yet", "Load them from Instagram and Facebook, or log one by hand", '<button type="button" class="btn small" data-cm="load" data-ref="" data-k="load:">Load comments</button><button type="button" class="ghost small" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button>')
+      : box("No comments yet", "Log one by hand, or sign in to load them", '<button type="button" class="btn small" data-act="toggleInboxLog" data-ev="click" data-args=\'["comment"]\'>Log comment</button><button type="button" class="ghost small" data-act="openSettings" data-ev="click" data-args="[true]">Sign in to load</button>');
     if (f === "dm") return rulePosts().some(r => r.rule.on) ? box("Nobody waits for a DM", "A person who comments the word of a post appears here", press("clear", "", "Show all comments", "ghost small"))
       : box("Comment to DM is off", "People comment a word on your post, and their DM waits here. Turn it on while you write a post", '<button type="button" class="btn small" data-dm-act="write">Write a post</button><button type="button" class="ghost small" data-dm-act="queue">Open Queue</button>');
     if (quick === "open" && !f && !words()) return box("Every comment is answered", "A new comment appears here until you answer it or mark it as done", press("clear", "", "Show all comments", "ghost small"));
-    if (quick === "mine" && !f && !words()) return box("Nothing is given to you", "Open the menu of a comment and choose Assign to a person", press("clear", "", "Show all comments", "ghost small") + (members.length ? press("i-am", "", "I have another name in the team", "ghost small") : ""));
+    if (quick === "mine" && !f && !words()) return box("Nothing is given to you", "Open the menu of a comment and choose Assign", press("clear", "", "Show all comments", "ghost small") + (members.length ? press("i-am", "", "I have another name in the team", "ghost small") : ""));
     return box(onlyPost && !f && !words() ? "No comments on this post yet" : "No comment matches", "Change the filters or show everything", press("clear", "", "Show all comments", "ghost small"));
   }
 
@@ -450,7 +454,7 @@
     inboxOpen.comment = null; replyPic = null; wantFocus = `[data-k="reply:${id}"]`; after();
     if (sent === true) return toast("Your reply is on " + site);
     if (sent) return toast(site + " did not confirm it. Check the post before you send it again.");
-    const url = openAfter ? card.url || inboxLink(x.platform, "comment") : "", msg = "Reply saved and copied. Paste it on " + site + (photo ? " and add the picture there." : ".");
+    const url = openAfter ? card.url || inboxLink(x.platform, "comment") : "", msg = "Copied. Paste it on " + site + (photo ? " and add the picture there" : " to send it");
     if (url) copyAndOpen(x.reply, url, msg); else copyText(x.reply, msg);
   }
   async function sendOwn(key) {
@@ -470,7 +474,7 @@
     ownOpen = ""; ownPhoto = null; openCards.add(key); wantFocus = `[data-k="own:${CSS.escape(key)}"]`; render();
     if (sent === true) return toast("Your comment is on " + site);
     if (sent) return toast(site + " did not confirm it. Check the post before you send it again.");
-    const url = card.url || inboxLink(card.platform, "comment"), msg = "Comment saved and copied. Paste it on " + site + (photo ? " and add the picture there." : ".");
+    const url = card.url || inboxLink(card.platform, "comment"), msg = "Copied. Paste it on " + site + (photo ? " and add the picture there" : " to send it");
     if (url) copyAndOpen(text, url, msg); else copyText(text, msg);
   }
 
@@ -541,9 +545,9 @@
       } });
   }
   function react(x) {
-    postDialog({ id: "cm", title: "Choose a reaction", okLabel: "",
-      body: `<p class="hintline">It is noted here. Choose it on ${esc(siteName(x.platform))} too</p><div class="cm-reacts">${PLATFORM_REACTIONS[x.platform].map(r => `<button type="button" class="ghost" data-r="${r[0]}" aria-pressed="${x.reaction === r[0]}"><span aria-hidden="true">${REACTION_EMOJI[r[0]] || ""}</span> ${esc(r[1])}</button>`).join("")}</div>`,
-      wire: d => d.addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; d.close(); wantFocus = `[data-k="more:${x.id}"]`; change(x, y => { y.reaction = y.reaction === b.dataset.r ? "" : b.dataset.r; seen(y); }, x.reaction === b.dataset.r ? "Reaction removed here" : "Noted here. Choose it on " + siteName(x.platform) + " too"); }) });
+    postDialog({ id: "cm", title: "Note a reaction", okLabel: "",
+      body: `<p class="hintline">It is only noted here. Choose it on ${esc(siteName(x.platform))} yourself</p><div class="cm-reacts">${(PLATFORM_REACTIONS[x.platform] || [["like", "Like"]]).map(r => `<button type="button" class="ghost" data-r="${r[0]}" aria-pressed="${x.reaction === r[0]}"><span aria-hidden="true">${REACTION_EMOJI[r[0]] || ""}</span> ${esc(r[1])}</button>`).join("")}</div>`,
+      wire: d => d.addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; d.close(); wantFocus = `[data-k="more:${x.id}"]`; change(x, y => { y.reaction = y.reaction === b.dataset.r ? "" : b.dataset.r; seen(y); }, x.reaction === b.dataset.r ? "Reaction removed here" : "Noted here"); }) });
   }
 
   /* ---------- Loading from the connected accounts ---------- */
@@ -580,8 +584,8 @@
   }
   async function load() {
     if (busy) return;
-    const stop = text => { showSources(true); toast(text); };
-    if (!backend.token) return stop("Sign in to your server to load from Instagram and Facebook. YouTube and logging by hand work here too.");
+    const stop = text => toast(text);
+    if (!backend.token) return openSettings(true);
     if (!workspaceId) return stop("Choose an online team first. Its connected accounts are loaded here.");
     if (manualInboxBlock()) return stop("First confirm in Settings that the data in this browser is yours.");
     const ws = workspaceId, epoch = authEpoch; busy = true; render();
@@ -609,7 +613,9 @@
     if (!box) { box = document.createElement("ul"); box.id = "cm-load-notes"; box.className = "cm-load-notes"; box.setAttribute("role", "status"); $("cm-list").before(box); }
     box.replaceChildren(...notes.slice(0, 6).map(n => { const li = document.createElement("li"); li.textContent = n; return li; }));
   }
-  function showSources(on) { const box = $("cm-sources"), b = $("cm-sources-jump"); if (!box) return; box.hidden = !on; b.setAttribute("aria-expanded", String(on)); }
+  function showSources(on) { if (on) jumpInboxSources("comment"); else $("cm-sources")?.close(); }
+  /* The filter is a sheet on a phone and a row of fields on a wide screen */
+  function showFilters(on) { const p = $("cm-filters"), b = $("cm-more"), was = p.classList.contains("phone-sheet"); if (was === on) return; menuOnTop(p, on); b.setAttribute("aria-expanded", String(on)); (on ? p.querySelector(".acc-pop-x") : b).focus({ preventScroll: true }); }
 
   /* ---------- Emoji, saved replies, picture ---------- */
   const EMOJI = "👍 ❤️ 🔥 👏 🙌 🙏 😊 😍 😂 🎉 ✨ 💯 ✅ 👀 💡 🎬 🎥 📸 🎧 🚀 📈 📅 📩 👇 👉 ⭐ 💜 🤝 😅 🥳 😎 🤔".split(" ");
@@ -622,7 +628,7 @@
   function togglePop(btn, fill) {
     const p = btn.parentElement.querySelector(".cm-pop"), on = p.hidden; closePops();
     if (!on) return; if (fill) p.innerHTML = fill();
-    p.hidden = false; btn.setAttribute("aria-expanded", "true"); p.querySelector("button,input")?.focus({ preventScroll: true }); p.scrollIntoView({ block: "nearest" });
+    p.hidden = false; btn.setAttribute("aria-expanded", "true"); if (!matchMedia("(pointer:coarse)").matches || p.querySelector("button")?.matches(":first-child")) p.querySelector("button,input")?.focus({ preventScroll: true }); p.scrollIntoView({ block: "nearest" });
   }
   function choosePicture() {
     const f = document.createElement("input"); f.type = "file"; f.accept = "image/png,image/jpeg,image/webp"; f.id = "cm-pick-file"; f.hidden = true; document.body.append(f);
@@ -649,10 +655,11 @@
   const ON_COMMENT = {
     like, place, react, note: x => personal(x, "note"), assign: x => window.OmniTeam?.choose("cm", x.id), remind: x => personal(x, "remind"), delete: askDelete, contact: x => openInboxContact(x.id),
     reply: x => { if (inboxOpen.comment === x.id) closeBox(); else openBox(x.id, true); }, send: x => sendReply(x.id, true), ai: x => writeInboxReplyAi(x.id, "comment"),
-    reminded: x => change(x, y => { delete y.follow_up; }, "Reminder done", true), done: x => change(x, y => { y.status = "closed"; }, "Marked as done", true), reopen: x => change(x, y => { y.status = y.reply ? "replied" : "read"; }, "Open again", true),
-    read: x => change(x, y => { y.status = "read"; }, "Marked as read", true), unread: x => { if (inboxOpen.comment === x.id) inboxOpen.comment = null; change(x, y => { y.status = "new"; }, "Marked as new", true); },
+    reminded: x => change(x, y => { delete y.follow_up; }, "Reminder done", true), done: x => change(x, y => { y.status = "closed"; }, "Marked done", true), reopen: x => change(x, y => { y.status = y.reply ? "replied" : "read"; }, "Open again", true),
+    read: x => change(x, y => { y.status = "read"; }, "Marked read", true), unread: x => { if (inboxOpen.comment === x.id) inboxOpen.comment = null; change(x, y => { y.status = "new"; }, "Marked unread", true); },
     hide: x => change(x, y => { y.hidden = karachiDate(); seen(y); }, "Hidden from this list. People still see it on " + siteName(x.platform), true), unhide: x => change(x, y => { delete y.hidden; }, "Back in the list", true),
     "hide-there": x => there(x, "hide", y => change(y, z => { z.remote.hidden = true; seen(z); }), "Hidden on " + siteName(x.platform)), "unhide-there": x => there(x, "unhide", y => change(y, z => { delete z.remote.hidden; }), "Shown on " + siteName(x.platform) + " again"),
+    "reply-sent": x => change(x, y => { y.reply_sent = true; }, "Marked as sent", true),
     "copy-reply": (x, i, n) => copyText(answers(x)[n]?.text || x.reply, "Reply copied"), "edit-reply": x => { editInboxReply(x.id, "comment"); openBox(x.id, true); const t = $("chat-reply-comment"); if (t) { t.value = x.draft || ""; grow(t); t.setSelectionRange(t.value.length, t.value.length); } }, "drop-reply": x => clearInboxReply(x.id),
     dm: x => dmOpen(x), "dm-open": dmOpen, "dm-copy": (x, i) => i && i.rule && copyText(message(i.rule, x.sender), "DM copied"),
     "dm-sent": x => change(x, y => { y.dm_sent = karachiDate(); seen(y); }, "Marked as sent by you", true), "dm-undo": x => change(x, y => { delete y.dm_sent; }, "Marked as not sent yet", true),
@@ -666,7 +673,7 @@
   function readAll(rows) {
     if (!rows.length) return;
     rows.forEach(x => { x.status = "read"; }); if (!store.set("sm-inbox", inbox)) { rows.forEach(x => { x.status = "new"; }); return; }
-    after(); toast(plural(rows.length, "comment", "comments") + " marked as read", () => { rows.forEach(x => { if (x.status === "read") x.status = "new"; }); if (store.set("sm-inbox", inbox)) after(); });
+    after(); toast(plural(rows.length, "comment", "comments") + " marked read", () => { rows.forEach(x => { if (x.status === "read") x.status = "new"; }); if (store.set("sm-inbox", inbox)) after(); });
   }
   const freshShown = key => { const all = now(), f = state(), q = words(); return mine().filter(x => { const k = cardKey(x); return x.status === "new" && (!key || k === key) && fits(x, all, f, q, k); }); };
 
@@ -704,7 +711,7 @@
     "i-am"() { chooseMe(); }, quick(ref) { quick = ref; cardsShown = CARDS; render(); }, "read-card"(ref) { readAll(freshShown(ref)); },
     "edit-saved"() { closePops(); editReplies(); }, "keep-saved"() { const t = box()?.value.trim(); closePops(); if (t) editReply(null, t); },
     platform(ref) { inboxPlat.comment = inboxPlat.comment === ref ? "" : ref; cardsShown = CARDS; render(); }, account(ref) { if (accounts.has(ref)) accounts.delete(ref); else accounts.add(ref); cardsShown = CARDS; render(); }, accounts() { allAccounts = !allAccounts; render(); },
-    clear() { clearInboxFilters("comment"); }, load, more(ref) { const c = document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`), n = c ? c.querySelectorAll(".cm-c[data-id]").length : 0; openCards.add(ref); render(); document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`)?.querySelectorAll(".cm-c[data-id]")[n]?.focus({ preventScroll: true }); },
+    clear() { clearInboxFilters("comment"); }, load, "filters-close"() { showFilters(false); }, more(ref) { const c = document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`), n = c ? c.querySelectorAll(".cm-c[data-id]").length : 0; openCards.add(ref); render(); document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`)?.querySelectorAll(".cm-c[data-id]")[n]?.focus({ preventScroll: true }); },
     less(ref) { openCards.delete(ref); render(); }, cards() { cardsShown += CARDS; render(); }, view(ref) { openNotif({ go: "queue", ref: +ref, read: true }); },
     own(ref) { flushInboxDraft(); inboxOpen.comment = null; replyPic = ownPhoto = null; ownOpen = ref; wantFocus = "#cm-own-text"; render(); document.querySelector("#cm-list .cm-compose")?.scrollIntoView({ block: "nearest" }); },
     "send-own": sendOwn, cancel: closeBox, picture: choosePicture, "no-pic"() { replyPic = ownPhoto = null; wantFocus = "#" + box().id; render(); }, "ai-next"(ref) { const x = answerable(cardOf(ref)); if (x) { openBox(x.id, true); writeInboxReplyAi(x.id, "comment"); } },
@@ -730,8 +737,11 @@
     if (b.dataset.dmAct === "queue") return openSection("queue");
     if (b.dataset.dmAct === "waiting") { openSection("comments"); clearInboxFilters("comment"); $("cm-filter").value = "dm"; onlyPost = Number(b.dataset.dmId) || 0; render(); $("cm-filter").focus({ preventScroll: true }); }
   });
-  $("cm-sources-jump").addEventListener("click", () => { const on = $("cm-sources").hidden; if (on) jumpInboxSources("comment"); else showSources(false); });
-  $("cm-more").addEventListener("click", () => { const on = $("cm-filters").classList.toggle("open"); $("cm-more").setAttribute("aria-expanded", String(on)); });
+  $("cm-more").addEventListener("click", () => showFilters(true));
+  $("cm-filters").addEventListener("sheet-close", () => showFilters(false));
+  $("cm-plat-pick").addEventListener("change", e => { inboxPlat.comment = e.target.value; cardsShown = CARDS; render(); });
+  window.addEventListener("resize", () => { if (window.innerWidth > 760) showFilters(false); });
+  window.addEventListener("popstate", () => showFilters(false));
   $("cm-dates").addEventListener("click", e => togglePop(e.currentTarget));
   ["from", "to"].forEach(k => $("cm-" + k).addEventListener("change", e => { const v = e.target.value; pick[k] = validDate(v) ? v : ""; if (pick.from && pick.to && pick.from > pick.to) pick[k === "from" ? "to" : "from"] = pick[k]; cardsShown = CARDS; render(); }));
   $("cm-dates-clear").addEventListener("click", () => { pick.from = pick.to = ""; closePops(); render(); $("cm-dates").focus({ preventScroll: true }); });
@@ -751,6 +761,7 @@
   sec.addEventListener("keydown", e => {
     const t = e.target;
     if (e.key === "Escape") {
+      if ($("cm-filters").classList.contains("phone-sheet")) { e.preventDefault(); e.stopPropagation(); return showFilters(false); }
       const pop = sec.querySelector(".cm-pop:not([hidden])");
       if (pop) { const b = pop.parentElement.querySelector("[aria-expanded]"); closePops(); b?.focus({ preventScroll: true }); e.preventDefault(); return e.stopPropagation(); }
       if (t.closest(".cm-compose") && !sec.querySelector(".more-menu:not([hidden])")) { e.preventDefault(); e.stopPropagation(); return closeBox(); }
@@ -758,10 +769,9 @@
     }
     if (t.matches("textarea[data-chat-id],textarea[data-own]")) {
       if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-      const b = sec.querySelector('[data-k="send:box"]'), direct = b && !/^Copy /.test(b.textContent), strong = e.ctrlKey || e.metaKey; if (!b || b.disabled) return;
-      if (t.dataset.own) { if (strong) { e.preventDefault(); sendOwn(t.dataset.own); } return; }
-      if (direct && !strong) return; /* a new line: nothing goes out by accident */
-      e.preventDefault(); return sendReply(+t.dataset.chatId, strong);
+      const b = sec.querySelector('[data-k="send:box"]'), strong = e.ctrlKey || e.metaKey; if (!b || b.disabled) return;
+      if (!strong) return; /* Enter is a new line. Ctrl and Enter presses the main button */
+      e.preventDefault(); return t.dataset.own ? sendOwn(t.dataset.own) : sendReply(+t.dataset.chatId, true);
     }
     if (!t.matches(".cm-c[data-id]") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Enter") { e.preventDefault(); return openBox(+t.dataset.id, true); }
@@ -776,7 +786,7 @@
   window.addEventListener("omni:inbox-context-change", () => render());
   setInterval(() => { if (!document.hidden && document.querySelector("#s-comments.active") && !sec.querySelector(".more-menu:not([hidden]),.cm-pop:not([hidden])")) render(); }, 60000);
 
-  window.OmniComments = { render, open, load, showSources, editReplies, resetFilters() { accounts.clear(); quick = ""; pick.from = pick.to = ""; onlyPost = 0; cardsShown = CARDS; } };
+  window.OmniComments = { render, open, load, showSources, editReplies, myId, resetFilters() { accounts.clear(); quick = ""; pick.from = pick.to = ""; onlyPost = 0; cardsShown = CARDS; } };
   if (document.querySelector("#s-comments.active")) render();
   else if (document.querySelector("#s-queue.active")) renderPosts();
 })();

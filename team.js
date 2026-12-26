@@ -209,9 +209,12 @@
   const facts = p => [p.me && p.name !== "You" ? "You" : "", teamInfo.owners > 1 && isMain(p.login) ? "Main owner" : ROLE[p.role][0], p.job].filter(Boolean);
 
   /* What someone has to do, in words. Each part opens the list behind it. */
-  function sumHTML(w) {
+  const phone = matchMedia("(max-width:760px)"); phone.addEventListener("change", () => render());
+  function sumHTML(w, name) {
     const todo = w.post.filter(x => !x.review), late = todo.filter(x => x.late).length, due = [...w.out, ...w.crm].filter(x => x.due).length;
-    const part = (n, one, many, kind, late) => n ? `<button type="button" class="tm-n${late ? " tm-late" : ""}" data-alive="count" data-tm="see" data-kind="${kind}">${late ? n + " late" : plural(n, one, many)}</button>` : "";
+    /* On a phone the whole row opens the person, so there the numbers are plain text */
+    const part = (n, one, many, kind, late) => { const words = late ? n + " late" : plural(n, one, many), cls = "tm-n" + (late ? " tm-late" : "");
+      return !n ? "" : phone.matches ? `<span class="${cls}" data-alive="count">${words}</span>` : `<button type="button" class="${cls}" data-alive="count" data-tm="see" data-kind="${kind}" aria-label="${words}, ${esc(name)}">${words}</button>`; };
     return [part(todo.length, "post to do", "posts to do", "post"), part(late, "", "", "post", true), part(w.rev.length, "review waiting", "reviews waiting", "rev"),
       part(due, "follow-up due", "follow-ups due", w.out.some(x => x.due) ? "out" : "crm"), part(w.chat.length, "chat", "chats", "chat"), part(w.dm.length, "message", "messages", "dm"),
       part(w.cm.length, "comment", "comments", "cm"), part(w.cmp.length, "campaign", "campaigns", "cmp")].join("") || "<span>Nothing to do right now</span>";
@@ -228,7 +231,7 @@
     const w = workOf(p.id), next = w.post.slice(0, 3);
     return `<div class="v-row tm-row" data-emp="${esc(p.id)}">${face(p, "l")}
       <div class="v-row-main"><div class="tm-name"><button type="button" class="tm-open" data-tm="open" data-fkey="tm-open-${esc(p.id)}">${esc(p.name)}</button><span class="v-meta">${esc([...facts(p), online() && !p.login ? "No login" : ""].filter(Boolean).join(" · "))}</span></div>
-      <div class="tm-sum">${sumHTML(w)}</div></div>
+      <div class="tm-sum">${sumHTML(w, p.name)}</div></div>
       ${next.length ? `<div class="tm-next" role="group" aria-label="Next posts of ${esc(p.name)}">${next.map(x => `<button type="button" data-tm="item" data-kind="post" data-id="${esc(x.id)}" aria-label="${esc(x.meta + ": " + short(x.title, 60))}" title="${esc(x.meta)}">${x.pic}</button>`).join("")}</div>` : ""}
       <div class="acts">${canTake(p) ? `<button type="button" class="ghost" data-tm="give" data-fkey="tm-give-${esc(p.id)}" aria-label="Give work to ${esc(p.name)}">Give work</button>` : ""}${menu("More for " + p.name, personMenu(p), "tm-more-" + p.id)}</div></div>`;
   }
@@ -253,7 +256,7 @@
   }
   function paintPeople() {
     const list = people(), others = list.length > 1, free = itemsOf("post").filter(x => !x.who).length;
-    sec.classList.toggle("tm-alone", !others); sec.classList.toggle("tm-look", looks()); sec.classList.toggle("tm-called", !!savedInvite());
+    sec.classList.toggle("tm-alone", !others); sec.classList.toggle("tm-look", looks()); sec.classList.toggle("tm-can-invite", canManage()); sec.classList.toggle("tm-called", !!savedInvite());
     $("#emp-count").textContent = others ? plural(list.length, "person", "people") + " in the team" : "";
     $("#emp-list").innerHTML = others ? list.map(rowHTML).join("") : online() ? empty("Only you so far.", "Invite the people you work with. Each one gets a login of their own.", `<button type="button" class="btn" data-tm="invite">Invite someone</button><button type="button" class="ghost v-quiet" data-act="openEmployee" data-ev="click" data-args='[""]'>Add a name without a login</button>`) : empty("Nobody here yet.", "Add the people you work with, then give them posts, chats and follow-ups.", `<button type="button" class="btn" data-act="openEmployee" data-ev="click" data-args='[""]'>Add the first person</button>`);
     $("#team-list").innerHTML = invitesHTML();
@@ -267,11 +270,11 @@
     sel.innerHTML = workspaces.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join("") || '<option value="">No team yet</option>';
     sel.value = workspaceId || ""; sel.hidden = workspaces.length < 2;
     $("#tm-invite-btn").hidden = !canManage() || sec.classList.contains("tm-alone");
-    $("#tm-bar-menu").innerHTML = menu("More for the online team", [{ t: "Load again", do: "reload" }, { t: "New online team", do: "new-team" }, { t: "Join a team", do: "join" }, canManage() && { t: "Rename team", id: "ws-rename-btn" },
+    $("#tm-bar-menu").innerHTML = menu("More for the online team", [canManage() && !sec.classList.contains("tm-alone") && { t: "Add a name without a login", do: "add-name" }, { t: "Load again", do: "reload" }, { t: "New online team", do: "new-team" }, { t: "Join a team", do: "join" }, canManage() && { t: "Rename team", id: "ws-rename-btn" },
       on && (last ? { t: "Leave team", do: "last" } : { t: "Leave team", id: "ws-leave-btn" }), iAmMain() && workspaces.length > 1 && { t: "Delete team", id: "ws-delete-btn", bad: 1 }], "tm-bar-more");
   }
-  $("#team-offline").innerHTML = `<div><b>Give everyone their own login</b><p>Each person works on their own device. It needs an OmniSocial server that you run.</p></div>
-    <div class="row"><button type="button" class="ghost" data-tm="how">How it works</button><button type="button" class="ghost v-quiet" data-tm="join">I have an invite</button></div>`;
+  $("#team-offline").innerHTML = `<div><b>Give everyone their own login</b><p>Logins need a connected server.</p></div>
+    <div class="row"><button type="button" class="ghost" data-tm="connect">Connect</button><button type="button" class="ghost v-quiet" data-tm="join">I have an invite</button></div>`;
 
   /* ---------- one person, in the side panel ---------- */
   const listRow = (kind, x, p) => `<div class="v-row" data-kind="${kind}" data-id="${esc(x.id)}">${x.pic}<button type="button" class="v-row-main tm-item" data-tm="item"><span class="v-title">${esc(x.title)}</span><span class="v-meta">${esc(x.meta)}</span></button>${dot(x.state)}
@@ -577,15 +580,16 @@
     if (!p || p.me) return;
     made = null;
     const w = workOf(id), words = ORDER.filter(k => w[k].length).map(k => plural(w[k].length, KINDS[k].one, KINDS[k].many)), others = people().filter(x => x.id !== id && x.role !== "viewer");
-    postDialog({ title: "Remove " + p.name + "?", okLabel: "Remove", body: `<div class="tm-body">${words.length ? `<p>${esc(p.name)} still has ${esc(words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words[words.length - 1] : words[0])}.</p>
+    const d = postDialog({ title: "Remove " + p.name + "?", okLabel: "Remove", body: `<div class="tm-body">${words.length ? `<p>${esc(p.name)} still has ${esc(words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words[words.length - 1] : words[0])}.</p>
       <div class="field"><label class="flabel" for="tm-heir">Give this work to</label><select id="tm-heir"><option value="">Nobody for now</option>${others.map(x => asOption(x)).join("")}</select></div>` : `<p>${esc(p.name)} has no open work.</p>`}
       ${p.login ? `<p class="hintline">Their login for ${esc(teamInfo.name)} ends at once. To bring them back you need a new invite.</p>` : ""}</div>`,
       onOk: async d => await takeOff(p, $("#tm-heir", d)?.value || "", w) ? undefined : "This person could not be removed. Nothing was changed." });
+    $('[type="submit"]', d).classList.add("ask-danger");
   }
 
   /* ---------- invitations ---------- */
   function shareHTML(inv) {
-    const link = inviteLinkFor(inv.workspace_id, inv.token), text = "Join " + (teamInfo.name || "our team") + " on OmniSocial with this link: " + link, e = inviteEnds(inv.expires_at), p = members.find(m => low(m.email) === low(inv.email));
+    const link = inviteLinkFor(inv.workspace_id, inv.token, inv), text = "Join " + (teamInfo.name || "our team") + " on OmniSocial with this link: " + link, e = inviteEnds(inv.expires_at), p = members.find(m => low(m.email) === low(inv.email));
     const phone = p?.phone ? /^https:\/\/wa\.me\/(\d+)/.exec(waLink(p.phone))?.[1] || "" : "";
     return `<p>With this link <b>${esc(inv.email)}</b> can join as ${esc((ROLE[inv.role] || ROLE.editor)[0].toLowerCase())}${e.day ? ` until ${esc(e.day)}` : ""}. Nothing was sent yet. Send it yourself.</p>
       <div class="field"><label class="flabel" for="tm-link">Invite link</label><input id="tm-link" readonly value="${esc(link)}"></div>
@@ -609,7 +613,7 @@
   /* An invite link that was opened stays until the person has joined, also over the login and a reload */
   function savedInvite() { try { const v = JSON.parse(sessionStorage.getItem("sm-team-invite") || "null"); return v && /^\d+$/.test(v.ws) && typeof v.token === "string" ? v : null; } catch { return null; } }
   function forgetInvite() { try { sessionStorage.removeItem("sm-team-invite"); } catch { /* private window */ } const d = $("#tm-join-dlg"); if (d.open) d.close(); }
-  let atLogin = false;
+  let atLogin = "";
   function paintInvite() {
     let inv = savedInvite();
     if (inv && backend.token && workspaces.some(w => String(w.id) === inv.ws)) { forgetInvite(); inv = null; }
@@ -617,9 +621,12 @@
     box.hidden = !inv;
     if (!inv) { box.innerHTML = ""; return; }
     if (!$("#team-accept-token").value) { $("#team-accept-ws").value = inv.ws; $("#team-accept-token").value = inv.token; }
-    box.innerHTML = `<div><b>You were invited to an online team</b><p>${on ? `You are logged in as ${esc(backend.email)}. The invite only works with the email it was made for.` : `Log in with the email that was invited, or make an account with it.${inv.be ? ` The team is on ${esc(inv.be)}. Only log in there if you trust it.` : ""}`}</p></div>
-      <div class="row">${on ? `<button type="button" class="btn" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button>` : '<button type="button" class="btn" data-tm="login">Log in to join</button>'}<button type="button" class="ghost v-quiet" data-tm="inv-no">Not now</button></div>`;
-    if (on && atLogin) { atLogin = false; if (currentSection !== "team") openSection("team"); }
+    const role = ROLE[inv.role]?.[0], host = v => { try { return new URL(v).host; } catch { return ""; } }, there = host(inv.be), other = on && there && there !== host(backend.url), wrong = on && inv.email && low(inv.email) !== low(backend.email);
+    const from = [inv.by && inv.email ? inv.by + " invited " + inv.email + "." : inv.email ? "The invite is for " + inv.email + "." : inv.by ? inv.by + " invited you." : "", there && !on ? "The team is on " + there + "." : ""].filter(Boolean).join(" ");
+    const say = other ? "The team is on " + there + ". Log in there first." : wrong ? "The invite is for " + inv.email + ". You are logged in as " + backend.email + "." : on ? "You are logged in as " + backend.email + "." : from || "Use the email that was invited.";
+    box.innerHTML = `<div><b>Join ${esc(inv.team || "an online team")}${role ? " as " + esc(role) : ""}</b><p>${esc(say)}</p></div>
+      <div class="row">${other || wrong ? '<button type="button" class="btn" data-tm="relogin">Change login</button>' : on ? `<button type="button" class="btn" data-act="acceptInvite" data-ev="click" data-args='["$this"]'>Join team</button>` : '<button type="button" class="btn" data-tm="signup">Create account</button><button type="button" class="ghost" data-tm="signin">Sign in</button>'}<button type="button" class="ghost v-quiet" data-tm="inv-no">Not now</button></div>`;
+    if (on && atLogin && atLogin !== backend.token) { atLogin = ""; if (currentSection !== "team") openSection("team"); }
   }
 
   /* ---------- the writer sees the note in the editor ---------- */
@@ -644,6 +651,7 @@
     const src = form.dataset.photo || "", name = $("#emp-name").value.trim();
     $("#emp-photo").innerHTML = `${face({ name: name || "?", photo: src }, "l")}<label class="ghost filelabel2">Choose picture<input type="file" id="emp-photo-file" class="sr-file0" accept="image/png,image/jpeg,image/webp" aria-label="Choose a picture"></label>${src ? '<button type="button" class="ghost v-quiet" id="emp-photo-del">Remove picture</button>' : ""}`;
   }
+  form.addEventListener("click", e => { if (e.target === form && !form.dataset.typed) form.close(); });
   form.addEventListener("omni-open", () => {
     linkTo = "";
     const m = $("#emp-form-title").textContent.startsWith("Edit") && members.find(x => x.name === $("#emp-name").value);
@@ -661,7 +669,7 @@
     try {
       const img = await createImageBitmap(f), side = Math.min(img.width, img.height), c = document.createElement("canvas");
       c.width = c.height = 128; c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
-      form.dataset.photo = c.toDataURL("image/jpeg", .82); paintPhoto(); $("#emp-photo-file").focus();
+      form.dataset.typed = "1"; form.dataset.photo = c.toDataURL("image/jpeg", .82); paintPhoto(); $("#emp-photo-file").focus();
     } catch { err.textContent = "This picture could not be read. Try another one."; }
   });
 
@@ -701,7 +709,6 @@
     const s = $("#q-assignee"); if (s) { s.value = id; s.hidden = false; }
     renderPosts(); toast(id === "none" ? "Posts with nobody on them" : (id === "me" ? "Your posts" : "Posts of " + nameOf(id)) + ". Choose Anyone to see all");
   }
-  const HOW = `<div class="tm-body"><ol class="st-steps"><li>You or your company run an OmniSocial server. There is no public one today.</li><li>Log in to it in Settings. A first team is made for you.</li><li>Press Invite someone, choose a role and send the link yourself.</li><li>They log in with that email and join. Posts and approvals are then shared.</li></ol><p class="hintline">Without a server this page stays your own list: people as names, and the work you give them.</p></div>`;
   async function changeRule(box) {
     const ws = workspaceId, on = box.checked, no = text => { box.checked = !on; box.disabled = false; if (text) toast(text); };
     box.disabled = true;
@@ -721,8 +728,8 @@
     item: b => { const x = itemOf(b); openItem(x.kind === "rev" ? "post" : x.kind, x.id); }, move: b => { const x = itemOf(b); choose(x.kind, x.id); }, off: b => { const x = itemOf(b); moveItem(x.kind, x.id, ""); },
     kind: b => { given.kind = b.dataset.kind; given.picked.clear(); $("#tm-taken").checked = noneFree(given.kind); paintGive(); $(`#tm-kinds [data-kind="${given.kind}"]`)?.focus(); },
     review: b => withBusy(b, () => openReview(postOf(b))), fix: b => editPost(postOf(b)), "to-queue": b => openItem("post", postOf(b)), again: async b => { if (await setPostStatus(postOf(b), "review", {}) === true) after(); }, write: () => openSection("composer"),
-    how: () => postDialog({ title: "Work together online", body: HOW, okLabel: "Open Server login", onOk: () => { openSettings(true); } }), login: () => { atLogin = true; openSettings(true); },
-    join: () => { $("#tm-join-dlg").showModal(); $("#team-accept-ws").focus(); }, "new-team": () => { $("#tm-new-dlg").showModal(); $("#team-new-ws").focus(); },
+    connect: () => OmniAuth.open("signin"), signup: () => OmniAuth.open("signup"), signin: () => OmniAuth.open("signin"), relogin: () => { atLogin = backend.token; const be = savedInvite()?.be; if (be) document.getElementById("be-url").value = be; openSettings(true); }, "add-name": () => openEmployee(""),
+    join: () => { $("#tm-join-dlg").showModal(); $("#team-accept-token").focus(); }, "new-team": () => { $("#tm-new-dlg").showModal(); $("#team-new-ws").focus(); },
     reload: async () => { await loadTeam(); toast(teamInfo.error ? "Could not load the team: " + teamInfo.error : "The team is up to date"); }, last: () => toast("You are the only owner. Make someone else an owner first, then you can leave"),
     invite: () => openInvite(), "invite-them": (b, id) => { const mail = person(id).email; closeSidePanel(true); openInvite(mail); }, "copy-link": () => copyText($("#tm-link").value, "Invite link copied"),
     "inv-no": () => { forgetInvite(); $("#team-accept-token").value = $("#team-accept-ws").value = ""; render(); }, "inv-copy": b => copyPendingInvite(inviteOf(b).email), "inv-share": b => { const i = inviteFor(inviteOf(b).email); if (i) invited(i); },
@@ -743,7 +750,10 @@
     }
   });
   $("#tm-invite-btn").addEventListener("click", () => openInvite());
-  [...$$("dialog", sec), giveDlg].forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
+  [...$$("dialog", sec), giveDlg].forEach(d => d.addEventListener("click", e => { if (e.target === d && !d.dataset.typed) d.close(); }));
+  /* The whole link can be pasted where the code goes */
+  $("#team-accept-token").addEventListener("input", e => { const at = e.target.value.indexOf("#team?"); if (at < 0 || !/[?&]invite_token=./.test(e.target.value)) return;
+    const link = e.target.value.slice(at).trim(); e.target.value = ""; $("#tm-join-dlg").close(); history.replaceState(history.state, "", link); applyInviteHash(); });
 
   /* ---------- changes made by others: when the page opens, when the window gets the focus, and each minute ---------- */
   let asked = 0;
@@ -758,7 +768,7 @@
 
   /* For app.js, and for other pages that want to show or change whose item something is.
      kind: post, dm (message), cm (comment), chat (WhatsApp), out (brand), crm (contact) or cmp (campaign) */
-  window.OmniTeam = { load, render, remove, saved, invited, forgetInvite, keepRoster: keep, show, openPerson, give, choose, nameOf,
+  window.OmniTeam = { load, savedInvite, render, remove, saved, invited, forgetInvite, keepRoster: keep, show, openPerson, give, choose, nameOf,
     people: () => people().map(({ id, name, role, me }) => ({ id, name, role, me: !!me })), personOf: whoHas,
     /* "with Sara" for a row, "" when nobody has it */
     withWhom: (kind, id) => { const p = whoHas(kind, id); return p ? "with " + (p === "me" ? "you" : nameOf(p)) : ""; } };

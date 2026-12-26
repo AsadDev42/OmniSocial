@@ -33,11 +33,11 @@
   const LLM_PROVIDERS = {
     local: {
       label: "Built-in rules only (Default)",
-      short: "Local rules"
+      short: "Off"
     },
     ollama: {
       label: "Ollama on this computer (http://localhost:11434/v1)",
-      short: "Ollama local"
+      short: "On"
     },
     groq: {
       label: "Groq (server setup required)",
@@ -235,10 +235,11 @@
 
   function syncAiConfigFromForm() {
     if (!$("ai-tone")) return;
+    const words = id => $(id).value.trim().replace(/\s*,?\s*\n\s*/g, ", ");
     aiConfig.tone = $("ai-tone").value.trim();
     aiConfig.disclosure = $("ai-disclosure").value.trim();
-    aiConfig.optOutWords = $("ai-optout").value.trim();
-    aiConfig.escalateWords = $("ai-escalate").value.trim();
+    aiConfig.optOutWords = words("ai-optout");
+    aiConfig.escalateWords = words("ai-escalate");
   }
 
   function syncFlowFromForm() {
@@ -582,7 +583,7 @@
       return {
         ok: true,
         fallback: false,
-        providerLabel: LLM_PROVIDERS.local.short,
+        providerLabel: "Built-in rules",
         reason: "Drafted with built-in rules only. Nothing left this browser.",
         reply: baseReply
       };
@@ -607,7 +608,7 @@
     let endpoint = "";
     let headers = { "Content-Type": "application/json" };
     let model = "";
-    let providerLabel = LLM_PROVIDERS[mode]?.short || mode;
+    let providerLabel = mode === "ollama" ? "Your AI model" : LLM_PROVIDERS[mode]?.short || mode;
 
     if (mode === "ollama") {
       const base = sanitizeProviderUrl(cfg.ollamaUrl || "http://localhost:11434/v1");
@@ -1682,7 +1683,7 @@
   /* The nine steps as one line. In a campaign they are buttons, on the start page they are a picture. */
   function stepperHTML(c) {
     const done = stepsDone(c), next = nextStep(c).view, at = STEPS.findIndex(s => s.id === openView);
-    return `<nav class="camp-steps" aria-label="Campaign steps"><p class="camp-steps-now" aria-hidden="true">Step ${at + 1} of ${STEPS.length}</p><ol>${STEPS.map((s, i) => {
+    return `<nav class="camp-steps" aria-label="Campaign steps"><div class="camp-steps-now"><button type="button" class="plain" aria-haspopup="menu" aria-expanded="false" aria-label="Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}. All steps" data-act="toggleMore" data-ev="click" data-args='["$this",0]'>Step ${at + 1} of ${STEPS.length}: ${STEPS[at].label}</button><div class="more-menu" role="menu" aria-label="All steps" hidden>${STEPS.map((s, i) => `<button type="button" role="menuitem" data-camp-view="${s.id}"${s.id === openView ? ' aria-current="step"' : ""}>${i + 1}. ${s.label}${done[s.id] ? ", done" : ""}</button>`).join("")}</div></div><ol>${STEPS.map((s, i) => {
       const on = s.id === openView, state = done[s.id] ? "done" : s.id === next ? "next" : "to do";
       return `<li class="${on ? "is-on " : ""}${done[s.id] ? "is-done" : ""}${s.id === next && !on ? " is-next" : ""}"><button type="button" id="camp-view-${s.id}" data-camp-view="${s.id}"${on ? ' aria-current="step"' : ""} aria-label="Step ${i + 1}, ${s.label}, ${state}"><i aria-hidden="true">${done[s.id] ? drawn("check", 14) : i + 1}</i><span aria-hidden="true">${s.label}</span></button></li>`;
     }).join("")}</ol></nav>`;
@@ -1752,6 +1753,8 @@
     for (const c of list) { const read = readOf(c); if (read) { for (const r of read) if (r.spend !== null) addUp(r.currency, r); } else { const t = tally(resultRows(c)); if (t.spend !== null) addUp(c.currency, t); } }
     for (const r of there) if (r.spend !== null) addUp(r.currency, r);
     const totals = [...money2].sort((a, b) => b[1].spend - a[1].spend), main = totals[0], rest = totals.slice(1);
+    // With one campaign that has numbers, its own row already says the results.
+    const several = list.filter(c => readOf(c) || tally(resultRows(c)).spend !== null).length + there.filter(r => r.spend !== null).length > 1;
     const present = Object.keys(STATUS_META).filter(s => list.some(c => c.status === s) || there.some(r => remoteStatus(r) === s));
     if (listFilter && !present.includes(listFilter)) listFilter = "";
     const ready = SETUP[setup().platform].filter(x => !x.later).every(x => hasSetup(setup().platform, x.id));
@@ -1760,7 +1763,7 @@
       ${showNew ? newForm() : ""}
       ${main ? `<dl class="v-stats camp-kpis">
         ${stat(rest.length ? "spent, plus " + rest.map(([cur, s]) => money(cur, s.spend)).join(" and ") : "spent", money(main[0], cost2(main[1].spend)))}
-        ${main[1].leads ? stat(rest.length ? "results in " + main[0] : "results", count(main[1].leads)) + stat("for one result", money(main[0], cost2(main[1].spend / main[1].leads))) : ""}
+        ${several && main[1].leads ? stat(rest.length ? "results in " + main[0] : "results", count(main[1].leads)) + stat("for one result", money(main[0], cost2(main[1].spend / main[1].leads))) : ""}
         ${stat("running now", String(list.filter(c => c.status === "running").length + there.filter(r => remoteStatus(r) === "running").length))}
       </dl>` : ""}
       ${list.length + there.length > 5 ? `<div class="camp-filter" role="search"><label class="sr-only" for="camp-search">Search campaigns</label><input id="camp-search" type="search" value="${escH(listQuery)}" placeholder="Search by name, audience or page" autocomplete="off">
@@ -1790,9 +1793,9 @@
   function detailHTML(c) {
     const step = STEPS.find(s => s.id === openView), next = nextStep(c), at = STEPS.indexOf(step), ns = STEPS.find(s => s.id === next.view), away = next.view !== openView && next.view !== STEPS[at + 1]?.id, [ask, why] = stepHead(c, step);
     return `<div class="camp-top"><button type="button" class="plain camp-back" data-camp-do="close">${arrow}All campaigns</button><span class="hintline camp-saved" id="campaign-save-status" role="status" aria-live="polite"></span></div>
-      <div class="pagehead camp-head"><div><h1 class="pagetitle" id="camp-title" tabindex="-1">${escH(c.name)}</h1>
+      <div class="pagehead camp-head${at ? "" : " is-first"}"><div><h1 class="pagetitle" id="camp-title" tabindex="-1">${escH(c.name)}</h1>
         <p class="sub">${badge(c)}<span id="camp-sub">${escH(headLine(c))}</span><span id="camp-person">${escH(personText(c.id))}</span></p></div>
-        <div class="camp-head-acts">${away ? button("ghost", "open", c.id, "Next: " + ns.label, { view: next.view, focus: next.focus, ad: next.ad }) : ""}${menu(c)}</div></div>
+        <div class="camp-head-acts">${away ? button("ghost", "open", c.id, ns.label, { view: next.view, focus: next.focus, ad: next.ad }) : ""}${menu(c)}</div></div>
       ${c.platforms.some(p => accountFor(c, p)?.status === "expired") ? alertHTML() : ""}${stepperHTML(c)}
       <section class="camp-stage" id="camp-view" aria-labelledby="camp-step-title">
         <header class="camp-ask"><h2 id="camp-step-title" tabindex="-1">${escH(ask)}</h2><p>${escH(why)}</p></header>
@@ -2807,7 +2810,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       : compareBy === "ads" ? list.flatMap(({ c, rows: r }) => groups(r, x => x.adId || "").map(([id, part2]) => ({ id: c.id, ad: id, name: c.ads.find(a => a.id === id)?.name || (id ? "Deleted ad" : "Not split by ad"), sub: c.name, cur: c.currency, t: tally(part2) })))
       : groups(list.flatMap(({ c, rows: r }) => r.map(x => ({ ...x, cur: c.currency }))), x => (x.platform || "") + "|" + x.cur).map(([k, part2]) => { const [p, cur] = k.split("|"); return { name: PLATFORMS[p]?.label || "Not split by platform", icon: p, cur, t: tally(part2) }; });
     rows.sort((a, b) => a.cur.localeCompare(b.cur) || (a.t.cpl ?? Infinity) - (b.t.cpl ?? Infinity) || (b.t.spend || 0) - (a.t.spend || 0));
-    pane.innerHTML = `<div class="camp-compare-bar"><div class="mod-tabs" role="group" aria-label="Compare">${[["campaigns", "Campaigns"], ["ads", "Ads"], ["platforms", "Platforms"]].map(([v, t]) => `<button type="button" id="camp-by-${v}" data-camp-by="${v}" aria-pressed="${v === compareBy}">${t}</button>`).join("")}</div>
+    pane.innerHTML = `<div class="camp-compare-bar"><div class="mod-tabs" role="group" aria-label="Compare">${[["campaigns", "By campaign"], ["ads", "By ad"], ["platforms", "By platform"]].map(([v, t]) => `<button type="button" id="camp-by-${v}" data-camp-by="${v}" aria-pressed="${v === compareBy}">${t}</button>`).join("")}</div>
         <div><label class="sr-only" for="camp-range">Dates</label><select id="camp-range">${options([["all", "All time"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]], range)}</select></div></div>
       ${rows.length ? compareTable(rows, { campaigns: "Campaign", ads: "Ad", platforms: "Platform" }[compareBy]) : `<div class="empty"><b>No results in these dates.</b><p>Choose a longer time.</p>${button("ghost", "range-all", "", "Show all time")}</div>`}
       <p class="hintline">${undated ? "Earlier totals have no date, so they only count in All time. " : ""}Click rate is clicks out of times shown. Return is sales divided by spend.</p>`;
@@ -3175,6 +3178,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
 
   function paintNewButton() { $("camp-new-btn").hidden = ["aidm", "live"].includes(activeTab) || showNew || !(campaigns.length || strangers([]).length); }
 
+  const TAB_LINES = { ads: "Plan an ad, launch it in the ad platform, then decide from the results.", live: "Connect the platforms where your ads run.", compare: "See what brings the most for your money.", aidm: "Answers to what customers often ask." };
   function selectTab(nextTab) {
     if (nextTab === "mcp") return openAgentSettings();
     mount();
@@ -3186,6 +3190,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
     });
+    $("camp-page-line").textContent = TAB_LINES[activeTab];
     for (const t of CAMP_TABS) $("camp-pane-" + t).hidden = activeTab !== t;
     const inside = Boolean(openId) && activeTab === "ads";
     $("camp-page-head").hidden = inside;
@@ -3203,13 +3208,13 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     sec.innerHTML = `
       <div id="camp-mounted">
         <div class="pagehead camp-head" id="camp-page-head">
-          <div><h1 class="pagetitle">Ads &amp; Campaigns</h1><p class="sub">Plan an ad, launch it in the ad platform, then decide from the results.</p></div>
+          <div><h1 class="pagetitle">Ads &amp; Campaigns</h1><p class="sub" id="camp-page-line">${TAB_LINES.ads}</p></div>
           <button type="button" class="btn camp-new-btn" id="camp-new-btn" data-camp-do="new">New campaign</button>
         </div>
         <div class="mod-notice" id="camp-error-banner" role="alert" hidden></div>
         <div class="v-tabs camp-modes" id="camp-tabs" role="tablist" aria-label="Ads and campaigns">
           <button type="button" role="tab" id="camp-tab-ads" aria-controls="camp-pane-ads" data-camp-tab="ads" aria-selected="true">Campaigns</button>
-          <button type="button" role="tab" id="camp-tab-live" aria-controls="camp-pane-live" data-camp-tab="live" aria-selected="false" tabindex="-1">MCP</button>
+          <button type="button" role="tab" id="camp-tab-live" aria-controls="camp-pane-live" data-camp-tab="live" aria-selected="false" tabindex="-1">Ad platforms</button>
           <button type="button" role="tab" id="camp-tab-compare" aria-controls="camp-pane-compare" data-camp-tab="compare" aria-selected="false" tabindex="-1">Results</button>
           <button type="button" role="tab" id="camp-tab-aidm" aria-controls="camp-pane-aidm" data-camp-tab="aidm" aria-selected="false" tabindex="-1">Reply answers</button>
         </div>
@@ -3241,7 +3246,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       const d = el.dataset;
       if (d.campDo) { if (el.closest(".more-menu") && typeof closeMoreMenus === "function") closeMoreMenus(); ACTIONS_HERE[d.campDo]?.(el); }
       else if (d.campTab) { flush(); selectTab(d.campTab); }
-      else if (d.campView) showView(d.campView);
+      else if (d.campView) { if (el.closest(".more-menu") && typeof closeMoreMenus === "function") closeMoreMenus(); showView(d.campView); }
       else if (d.campShot) { shot = d.campShot; document.querySelectorAll("[data-camp-shot]").forEach(b => b.setAttribute("aria-pressed", String(b === el))); paintAdPreview(); }
       else if (d.campSheet) { makeError = ""; sheetOf = d.campSheet; openScreen = ""; paintAds(); }
       else if (d.campHow) { addBy = d.campHow; imp = null; paintAds(); }
@@ -3382,7 +3387,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
     toggle("ai-llm-local-fields", mode === "local");
     toggle("ai-llm-ollama-fields", mode === "ollama");
     const badge = $("ai-llm-mode-badge");
-    if (badge) badge.textContent = LLM_PROVIDERS[mode]?.short || "Local rules";
+    if (badge) badge.textContent = LLM_PROVIDERS[mode]?.short || "Off";
   }
 
   function paintPublicReplyHint() {
@@ -3410,7 +3415,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   function answersHTML() {
     const list = (aiConfig.faqs || []).filter(f => f && f.id);
     return `${editAnswer === "new" ? answerFormHTML(null) : ""}${list.length ? `<ul class="camp-answers">${list.map(f => editAnswer === f.id ? `<li>${answerFormHTML(f)}</li>` : `<li>
-        <div class="camp-words">${splitList(f.keywords).map(w => `<span>${escH(w)}</span>`).join("")}${isStarter(f) ? '<span class="mod-badge warn">Example, not in use</span>' : ""}</div>
+        <div class="camp-words">${splitList(f.keywords).map(w => `<span>${escH(w)}</span>`).join("")}${isStarter(f) ? '<span class="mod-badge">Not in use</span>' : ""}</div>
         <p>${escH(f.answer)}</p>
         <div class="row">${isStarter(f) ? button("ghost small", "ans-use", f.id, "Use this answer") : ""}${button(isStarter(f) ? "plain" : "ghost small", "ans-edit", f.id, "Edit")}${button("plain danger-text", "ans-delete", f.id, "Delete")}</div></li>`).join("")}</ul>`
       : editAnswer ? "" : `<div class="empty"><b>No answers yet.</b><p>Write the answer you give most often, such as your price or how long the work takes.</p></div>`}`;
@@ -3425,8 +3430,8 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       : gate ? `This needs a person (“${gate.keyword}”), so only a short holding reply is written.`
       : own && !answersOn() ? `Your answer for “${own.hits.join(", ")}” fits, but answers are switched off in Settings, AI replies.`
       : own ? `Uses your answer for “${own.hits.join(", ")}”.`
-      : example ? `Only an example matches (“${example.hits.join(", ")}”), and examples are not used.` : "None of your answers match, so a short question is written.";
-    const next = !gate && !own ? example ? button("ghost small", "ans-use", example.faq.id, "Use the example answer") : button("ghost small", "ans-from-test", "", "Write an answer for this") : "";
+      : example ? `The answer for “${example.hits.join(", ")}” fits, but it is not in use yet.` : "None of your answers match, so a short question is written.";
+    const next = !gate && !own ? example ? button("ghost small", "ans-use", example.faq.id, "Use this answer") : button("ghost small", "ans-from-test", "", "Write an answer for this") : "";
     box.innerHTML = `<p><b>${escH(say)}</b></p>${next}`;
     if (gate?.outcome === "blocked_optout" || !window.OmniReplyAI?.suggest) return;
     box.setAttribute("aria-busy", "true");
@@ -3459,10 +3464,10 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
             <div id="ai-try-result" class="camp-try" role="status" aria-live="polite"></div></section>
           <form class="mod-card" id="ai-config-form" novalidate>
             <h2>Words and tone</h2>
-            <div class="field"><label class="flabel" for="ai-optout">Words that mean stop</label><input id="ai-optout" value="${escH(aiConfig.optOutWords)}" aria-describedby="ai-optout-hint"><p class="hintline" id="ai-optout-hint">No reply is written for these. “Stop”, “unsubscribe” and “no” always count.</p></div>
-            <div class="field"><label class="flabel" for="ai-escalate">Words that need a person</label><input id="ai-escalate" value="${escH(aiConfig.escalateWords)}" aria-describedby="ai-escalate-hint"><p class="hintline" id="ai-escalate-hint">Only a short holding reply is written. “Refund”, “human”, “urgent” and “angry” always count.</p></div>
-            <div class="field"><label class="flabel" for="ai-tone">How replies should sound</label><input id="ai-tone" value="${escH(aiConfig.tone)}"></div>
-            <div class="field"><label class="flabel" for="ai-disclosure">Line under automatic drafts</label><input id="ai-disclosure" value="${escH(aiConfig.disclosure)}"></div>
+            <div class="field"><label class="flabel" for="ai-optout">Words that mean stop</label><textarea id="ai-optout" class="camp-grow" rows="2" aria-describedby="ai-optout-hint">${escH(aiConfig.optOutWords)}</textarea><p class="hintline" id="ai-optout-hint">No reply is written for these. “Stop”, “unsubscribe” and “no” always count.</p></div>
+            <div class="field"><label class="flabel" for="ai-escalate">Words that need a person</label><textarea id="ai-escalate" class="camp-grow" rows="2" aria-describedby="ai-escalate-hint">${escH(aiConfig.escalateWords)}</textarea><p class="hintline" id="ai-escalate-hint">Only a short holding reply is written. “Refund”, “human”, “urgent” and “angry” always count.</p></div>
+            <div class="field"><label class="flabel" for="ai-tone">How replies should sound</label><textarea id="ai-tone" class="camp-grow" rows="2">${escH(aiConfig.tone)}</textarea></div>
+            <div class="field"><label class="flabel" for="ai-disclosure">Line under automatic drafts</label><textarea id="ai-disclosure" class="camp-grow" rows="2">${escH(aiConfig.disclosure)}</textarea></div>
             <button type="submit" class="btn">Save</button>
           </form>
         </div>
@@ -3531,7 +3536,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
       </details>
 
       <details class="mod-card camp-more" id="camp-model-box" data-dm-box="model"${dmOpen.model ? " open" : ""}>
-        <summary><span><b>Write with a model on this computer</b><small>Now: <span id="ai-llm-mode-badge">${escH(LLM_PROVIDERS[llm.provider]?.short || "Local rules")}</span>. Optional and free, with Ollama.</small></span></summary>
+        <summary><span><b>Freer wording with an AI model</b><small>Now: <span id="ai-llm-mode-badge">${escH(LLM_PROVIDERS[llm.provider]?.short || "Off")}</span></small></span></summary>
         <form id="ai-llm-form" novalidate>
           <div class="field"><label class="flabel" for="ai-llm-provider">Who writes the drafts</label>
             <select id="ai-llm-provider">${Object.entries(LLM_PROVIDERS).filter(([, v]) => !v.requiresServer).map(([k, v]) => `<option value="${escH(k)}"${llm.provider === k ? " selected" : ""}>${escH(v.label)}</option>`).join("")}</select></div>
@@ -3545,8 +3550,6 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
         </form>
         <div id="ai-llm-status" class="camp-try" role="status" aria-live="polite"></div>
       </details>
-
-      <p class="camp-line camp-agent-line"><span>Use OmniSocial from Claude, ChatGPT or another AI app (MCP).</span><button type="button" class="plain" id="camp-tab-mcp" data-camp-tab="mcp">Open in Settings</button></p>
     `;
 
     $("ai-try-form").addEventListener("submit", e => { e.preventDefault(); tryAnswer(); });

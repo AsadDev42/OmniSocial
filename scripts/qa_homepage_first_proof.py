@@ -76,7 +76,7 @@ with sync_playwright() as pw:
         assert hero.locator(".home-motion-word").count() == 0
         assert hero.locator("[data-home-marker]").count() == 0
         proof = hero.locator("#tour-calendar")
-        expect(proof).to_contain_text("Example data")
+        expect(proof).not_to_contain_text("Example data")
         evidence_dir = os.getenv("OMNI_HOME_SCREENSHOTS")
         if evidence_dir:
             page.screenshot(path=Path(evidence_dir) / f"omni58-home-after-{width}.png", animations="disabled")

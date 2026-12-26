@@ -50,8 +50,8 @@
   function ready() {
     let u = null; try { u = new URL(base()); } catch { /* no address yet */ }
     const no = (why, title, text) => ({ ok: false, why, title, text });
-    if (!u) return no("server", "Counting clicks needs a server", "A short link opens your server first, and the server counts it. No server address is set in this app.");
-    if (!backend.token) return no("login", "Log in to count clicks", "Your server keeps the short links and counts how often they are opened. Log in to it first.");
+    if (!u) return no("server", "Log in to count clicks", "Short links count how often they are opened.");
+    if (!backend.token) return no("login", "Log in to count clicks", "Short links count how often they are opened.");
     if (u.protocol !== "https:" || PRIVATE.test(u.hostname)) return no("local", "Your server is not on the internet", "It runs at " + u.host + ", which other people cannot open. Short links need a public https address.");
     if (typeof myRole === "string" && myRole === "viewer") return no("viewer", "You can look, not change", "An editor of this workspace can make short links.");
     return { ok: true, why: "", title: "", text: "" };
@@ -255,7 +255,7 @@
     const counted = x.kind === "counted", id = esc(x.id), name = title(x);
     return `<div class="item lnk-row" data-link="${id}"><div class="v-row-main">
       <button type="button" class="v-title lnk-name" data-lnk="${counted ? "stats" : "edit"}" data-id="${id}" dir="auto">${esc(name)}</button>
-      <div class="v-meta" dir="ltr"><span class="lnk-short">${esc(cut(bare(counted ? x.url : x.target), 70))}</span>${isSample(x) ? ' <span class="lnk-sample">Sample</span>' : ""}</div></div>
+      <div class="v-meta" dir="ltr"><span class="lnk-short">${esc(cut(bare(counted ? x.url : x.target), 70))}</span></div></div>
       <div class="lnk-n">${counted ? `<b data-alive="count" data-alive-key="link-${esc(x.id)}">${fmtNum(x.clicks)}</b><span>${x.clicks === 1 ? "click" : "clicks"}${x.last ? ", last " + esc(when(x.last)) : ""}</span>` : "<span>Counted by your website, not here</span>"}</div>
       <div class="acts"><button type="button" class="ghost" data-lnk="copy" data-id="${id}" aria-label="Copy the address of ${esc(name)}">${ICON.copy}</button>
       ${menu("More actions for " + name, [counted && ["Show clicks", "stats", x.id], [ICON.qr, "qr", x.id], ["Edit", "edit", x.id], !counted && ready().ok && ["Count its clicks", "count", x.id], ["Use in a post", "post", x.id], ["Delete", "delete", x.id, true]])}</div></div>`;
@@ -268,11 +268,11 @@
     libHits.links = rows.length;
     if (typeof libTab === "string" && libTab !== "links" && !q) return;
     $("link-new").textContent = can.ok ? "New link" : "Add tracking words"; $("link-new").hidden = can.why === "viewer" || !can.ok && !items.length;
-    const need = $("link-need"), samples = items.some(isSample);
+    const need = $("link-need");
     need.hidden = can.ok && state !== "error" || !can.ok && !items.length;
     need.innerHTML = need.hidden ? "" : state === "error" && can.ok
       ? `<div><b>The clicks could not be loaded.</b><p>${esc(problem)}</p></div><button type="button" class="ghost" data-lnk="again">Try again</button>`
-      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}${samples ? " The links below are samples and open nothing." : ""}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Open server login</button>'}`;
+      : `<div><b>${esc(can.title)}</b><p>${esc(can.text)}</p></div>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}`;
     const counted = items.filter(x => x.kind === "counted"), sum = $("link-sum");
     sum.hidden = items.length < 2;
     preserveFocus(() => {
@@ -280,7 +280,7 @@
         <label class="sr-only" for="link-sort">Sort links</label><select id="link-sort" data-fkey="link-sort">${[["new", "Newest first"], ["clicks", "Most clicks"], ["last", "Last opened"]].map(([v, l]) => `<option value="${v}"${v === sort ? " selected" : ""}>${l}</option>`).join("")}</select>`;
       box.innerHTML = rows.length ? rows.map(row).join("") : q ? "" : can.ok
         ? '<div class="empty"><b>No links yet.</b> Make one here, or press "Count clicks" under a post that has a link.</div>'
-        : `<div class="empty"><b>${esc(can.title)}.</b> ${esc(can.text)} Until then you can add tracking words, which your website's own statistics read.<div class="emptyact"><button type="button" class="btn" data-lnk="new">Add tracking words</button>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Open server login</button>'}</div></div>`;
+        : `<div class="empty"><b>No links yet.</b> ${can.why === "server" || can.why === "login" ? "Add tracking words now, or log in to count clicks." : esc(can.text)}<div class="emptyact"><button type="button" class="btn" data-lnk="new">Add tracking words</button>${can.why === "viewer" ? "" : '<button type="button" class="ghost" data-lnk="login">Log in</button>'}</div></div>`;
     });
   }
 
@@ -372,7 +372,7 @@
         return;
       }
       if (x && !counted) { if (save(items.map(i => i === x ? clean({ ...x, name, url: target, target }) : i))) { d.close(); renderLibrary(); toast("Link saved"); } return; }
-      if (sample) { d.close(); return toast("This is a sample link. Make your own to change its address."); }
+      if (sample) { if (t.url === x.target && slug === x.slug) { if (save(items.map(i => i === x ? clean({ ...x, name }) : i))) { d.close(); renderLibrary(); toast("Link saved"); } } else { d.close(); toast("This link is not on your server yet. Make a new one."); } return; }
       const moved = x && t.url !== x.target, renamed = x && slug && slug !== x.slug;
       if (used.length && (moved || renamed) && !(await askConfirm(renamed ? "Change the ending? The old address stops working in " + many(used.length, "place", "places") + "." : "Change where this link goes? It also changes in posts that are out.", { okLabel: "Change it" }))) return;
       working = true; const ok = d.querySelector('[type="submit"]'); ok.disabled = true; ok.setAttribute("aria-busy", "true");

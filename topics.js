@@ -417,7 +417,8 @@ else (() => {
     const b = document.createElement("button"); b.type = "button"; b.className = "plain"; b.id = "topics-open"; b.textContent = "Topics"; b.addEventListener("click", () => show()); row.prepend(b); paint();
     /* On a phone that line is far down, so the menu More has it too */
     const menu = document.getElementById("q-more")?.nextElementSibling;
-    if (menu) { const m = document.createElement("button"); m.type = "button"; m.className = "tp-in-more"; m.setAttribute("role", "menuitem"); m.textContent = "Topics"; m.addEventListener("click", () => { closeMoreMenus(); show(); }); menu.prepend(m); }
+    const add = (words, fn) => { const m = document.createElement("button"); m.type = "button"; m.className = "tp-in-more"; m.setAttribute("role", "menuitem"); m.textContent = words; m.addEventListener("click", () => { closeMoreMenus(); fn(); }); menu.prepend(m); };
+    if (menu) { const live = document.getElementById("cdm-live-btn"); if (live) add("Add a live post", () => live.click()); add("Topics", () => show()); }
   }
   /* Pressing Queue in the side bar goes back to the list of posts */
   document.addEventListener("click", e => { if (e.target.closest('nav button[data-s="queue"]') && view && !view.hidden && e.isTrusted) hide(); }, true);
