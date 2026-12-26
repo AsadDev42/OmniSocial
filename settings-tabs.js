@@ -33,6 +33,8 @@
   ];
   const wsName = () => window.OmniWorkspaces?.current().name || "This workspace";
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "Me").toUpperCase();
+  /* A phone has no keys to press, so its list leaves Shortcuts out */
+  const LISTED = matchMedia("(any-pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches ? TABS.filter(t => t.id !== "shortcuts") : TABS;
   const has = id => TABS.some(t => t.id === id);
   const isPhone = () => matchMedia("(max-width:760px)").matches || document.documentElement.classList.contains("phone-shell");
 
@@ -75,7 +77,7 @@
   shell.innerHTML = `<div class="st-side"><input type="search" id="st-find" autocomplete="off" spellcheck="false" placeholder="Search settings" aria-label="Search settings" aria-controls="st-found">
     <div class="st-found" id="st-found" hidden></div><p class="sr-only" id="st-found-n" role="status"></p>
     <div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${TABS.map(t =>
-    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab" data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
+    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab"${LISTED.includes(t) ? "" : " hidden"} data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
     <div class="st-main"><button type="button" class="ghost st-back">${icon('<path d="m15 6-6 6 6 6"/>')}All settings</button></div>`;
   const main = $(".st-main", shell), panels = {};
   for (const t of TABS) {
@@ -169,12 +171,12 @@
     if (e.target.closest(".st-back")) { show(current, { list: true }); $("#st-tab-" + current).focus({ preventScroll: true }); $("#st-tab-" + current).scrollIntoView({ block: "nearest" }); }
   });
   $(".st-nav", shell).addEventListener("keydown", e => {
-    const i = TABS.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
+    const i = LISTED.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
     if (i < 0) return;
-    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: LISTED.length - 1 }[e.key];
     if (n === undefined) return;
     e.preventDefault();
-    const next = TABS[(n + TABS.length) % TABS.length];
+    const next = LISTED[(n + LISTED.length) % LISTED.length];
     if (!isPhone()) show(next.id);
     $("#st-tab-" + next.id).focus({ preventScroll: isPhone() ? false : true });
   });
@@ -312,8 +314,8 @@
   $("h2", panels.notifications).insertAdjacentHTML("afterend", `<p class="sub">Alerts and sounds come once for each item, and only while OmniSocial is open in a tab.</p>`);
   $("#notify-row").insertAdjacentHTML("afterend", `${toggle("st-alerts", "Show alerts", "")}
     <div class="st-row" id="st-test-row"><div class="st-what"><span class="flabel">Check that it works</span></div><div class="st-ctl"><button type="button" class="ghost" id="st-test">Send a test alert</button></div></div>
-    <h3>What to tell you</h3><table class="st-matrix" id="wt-set-notifprefs"><thead><tr><th scope="col"><span class="sr-only">About</span></th>${WAYS.map(w => `<th scope="col">${w[1]}</th>`).join("")}</tr></thead><tbody>${KINDS.map(([k, t, d]) =>
-      `<tr data-words="alert sound bell"><th scope="row"><b>${t}</b><span class="hintline">${d}</span></th>${WAYS.map(([w, n]) => `<td><label><input type="checkbox" data-${w}="${k}" aria-label="${esc(t + ", " + n.toLowerCase())}"></label></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <h3 data-words="alert sound bell">What to tell you</h3><table class="st-matrix" id="wt-set-notifprefs"><thead><tr><th scope="col"><span class="sr-only">About</span></th>${WAYS.map(w => `<th scope="col">${w[1]}</th>`).join("")}</tr></thead><tbody>${KINDS.map(([k, t, d]) =>
+      `<tr><th scope="row"><b>${t}</b><span class="hintline">${d}</span></th>${WAYS.map(([w, n]) => `<td><label><input type="checkbox" data-${w}="${k}" aria-label="${esc(t + ", " + n.toLowerCase())}"></label></td>`).join("")}</tr>`).join("")}</tbody></table>
     ${row("Remind me again", choose("st-again", "alerts.again", [["0", "No, once is enough"], ["3", "After 3 hours"], ["24", "The next day"]], "0", " data-num"), "For work that still waits: late posts, follow-ups, accounts and backups", "st-again", "repeat snooze late")}
     <h3>Quiet times</h3>${toggle("st-quiet", "Quiet hours", "No alerts or sounds between these times. The bell keeps counting.", "", false, "night sleep do not disturb mute")}
     <div class="st-row" id="st-quiet-times"><div class="st-what"><span class="flabel">From and to</span></div><div class="st-ctl"><input type="time" id="st-quiet-from" aria-label="Quiet hours start"><span>to</span><input type="time" id="st-quiet-to" aria-label="Quiet hours end"></div></div>
@@ -322,7 +324,7 @@
     const p = appPrefs(), perm = "Notification" in window ? Notification.permission : "none", how = p.alerts || {};
     $$("[data-bell]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.bell]; });
     // A kind that is not in the bell gives no alert and no sound either.
-    $$("[data-alert]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.alert] && !how.off?.[i.dataset.alert]; i.disabled = !!p.mute?.[i.dataset.alert]; });
+    $$("[data-alert]", panels.notifications).forEach(i => { const no = perm !== "granted" || !!p.mute?.[i.dataset.alert]; i.checked = !no && !how.off?.[i.dataset.alert]; i.disabled = no; });
     $$("[data-sound]", panels.notifications).forEach(i => { i.checked = !p.mute?.[i.dataset.sound] && !!how.sound?.[i.dataset.sound]; i.disabled = !!p.mute?.[i.dataset.sound]; });
     $("#notify-state").textContent = { granted: "Allowed", denied: "Blocked. Allow notifications for this site in your browser, then reload.", none: "This browser cannot show alerts.", default: "" }[perm];
     $("#notify-on").hidden = perm !== "default";
@@ -585,7 +587,7 @@
       ${row("Address", `<input id="st-llm-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${AI_URL}"><p class="field-error" id="st-llm-err" role="alert"></p>`, "Leave this as it is unless you changed it in Ollama.", "st-llm-url")}
       ${row("Model", '<input id="st-llm-model" list="st-llm-models" autocapitalize="off" spellcheck="false"><datalist id="st-llm-models"></datalist>', "", "st-llm-model")}
       <div class="row"><button type="button" class="btn" id="st-llm-test">Test connection</button></div><div class="st-result" id="st-llm-out" role="status"></div></div>
-    <h3>How the AI model writes</h3><p class="hintline">Built-in rules do not use these three. Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
+    <h3>How replies sound</h3><p class="hintline">Your business details are in <button type="button" class="plain st-inline" data-go="brand">Brand</button>.</p>
     ${row("Tone", go("brand", "Open Brand"), "Set in Brand", "", "voice style")}
     ${row("Language", choose("st-ai-lang", "ai.lang", [["", "Same as the customer"], ...["English", "Urdu", "Roman Urdu", "Arabic", "Hindi", "Spanish", "French", "German", "Turkish"].map(x => [x, x])]), "", "st-ai-lang")}
     ${toggle("st-ai-brand", "Business details", 'What you wrote in Brand about your business and the words to avoid', "ai.brand", true, "brand voice")}
@@ -622,7 +624,7 @@
   PAINT.ai = () => {
     const c = llm();
     $$('[name="st-llm"]', sec).forEach(r => { r.checked = r.value === c.provider; });
-    $("#st-ollama").hidden = c.provider !== "ollama";
+    $("#st-ollama").hidden = $("#st-ai-lang").closest(".st-row").hidden = c.provider !== "ollama"; // only a model can choose the language
     $("#st-llm-url").value = c.ollamaUrl; $("#st-llm-model").value = c.ollamaModel; $("#st-pull").textContent = "ollama pull " + c.ollamaModel;
     $("#st-usefaq").checked = appPrefs().ai?.faqs !== false;
     paintFaqs();
@@ -915,8 +917,9 @@
     }).join("") + `<div class="st-row"><div class="st-what"><span class="flabel">Accounts, settings and other</span><p class="hintline">${size([...left].reduce((s, k) => s + keySize(k), 0))}</p></div></div>`;
     $("#st-bar i").style.setProperty("--used", Math.min(100, Math.max(1, total / cap * 100)) + "%");
     $("#st-bar").setAttribute("aria-label", "Storage used: " + Math.round(total / cap * 100) + " percent");
-    $("#st-used").textContent = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
-    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent += " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
+    const used = size(total) + " used of about 5 MB for text and lists." + (total > cap * .8 ? " It is nearly full. Export a backup, then clear a part you no longer need." : "");
+    $("#st-used").textContent = used;
+    navigator.storage?.estimate?.().then(e => { const files = (e.usageDetails?.indexedDB) || 0; if (files > 100000) $("#st-used").textContent = used + " Photos, videos and files: " + size(files) + "."; }).catch(() => {});
   };
   const UNDO = "omni-cleared";
   $("#st-parts").addEventListener("click", async e => {
@@ -1014,7 +1017,7 @@
   function rows() {
     const off = backend.token ? ".team-off" : ".team-on";
     TABS.forEach(t => { if (!$("#st-part-" + t.id)) part(t.id); });
-    return TABS.flatMap(t => $$(".st-row,.st-toggle,h3,.st-matrix tbody tr,.st-day,#reset-data-btn", panels[t.id]).map(el => {
+    return LISTED.flatMap(t => $$(".st-row,.st-toggle,h3,.st-matrix tbody tr,.st-day,#reset-data-btn", panels[t.id]).map(el => {
       const name = $(".flabel,b", el) || el, label = name.textContent.trim(), hid = el.closest("[hidden]");
       return !label || (hid && hid !== panels[t.id]) || el.closest(off + ",article,.st-form,#emp-list") || (el.id === "reset-data-btn" && el.closest(".st-row")) ? null
         : { label, tab: t.label, id: t.id, el, words: ((el.dataset.words || "") + " " + (el.matches("h3") ? el.nextElementSibling?.textContent || "" : el.textContent)).replace(/\s+/g, " ").slice(0, 300) };
@@ -1034,7 +1037,7 @@
     const words = find.value.toLowerCase().split(/\s+/).filter(Boolean), nav = $(".st-nav", shell);
     found.hidden = !words.length; nav.hidden = !!words.length;
     if (!words.length) { found.innerHTML = ""; $("#st-found-n").textContent = ""; return; }
-    const pages = TABS.map(t => ({ label: t.label, tab: "", id: t.id, el: $("h2", panels[t.id]), words: t.desc }));
+    const pages = LISTED.map(t => ({ label: t.label, tab: "", id: t.id, el: $("h2", panels[t.id]), words: t.desc }));
     const hits = [...pages, ...rows()].map(r => {
       const l = r.label.toLowerCase(), all = (l + " " + r.tab + " " + r.words).toLowerCase();
       return words.every(w => all.includes(w)) ? { r, n: words.every(w => l.includes(w)) ? (l.startsWith(words[0]) ? 0 : 1) : 2 } : null;
@@ -1059,7 +1062,7 @@
   const active = () => sec.classList.contains("active");
   function apply() { applyLook(); WS?.paintColor(); paintPhoto(); paintEndings(); checkWords(); paintStages(); paintChannel(); AFTER.money(); document.dispatchEvent(new Event("sm-profile-change")); window.__renderSlotHint?.(); if (active()) paint(current); }
   window.OmniSettings = {
-    tabs: TABS.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
+    tabs: LISTED.map(({ id, label, desc }) => ({ id, label, desc })), saved, apply, fillNewPost,
     postDefaults: () => ({ platform: postPrefs().platform || "", type: postPrefs().type || "post", comment: postPrefs().comment || "", status: postPrefs().status || "" }),
     rows, openAt, look() { applyLook(); if (active()) paint(current); },
     refresh() { if (active()) paint(current); }

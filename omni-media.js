@@ -446,7 +446,7 @@
         <div class="om-cover" id="om-cover"><button type="button" class="ghost" data-om="cover">Use this moment as the cover</button><span class="v-meta" id="om-cover-now" role="status"></span></div>
         <div class="om-editrow"><button type="button" class="ghost v-quiet" data-om="vleft">${ICON.left} Earlier</button><button type="button" class="ghost v-quiet" data-om="vright">Later ${ICON.right}</button><button type="button" class="ghost v-quiet" data-om="vswap">${ICON.swap} Replace</button><button type="button" class="ghost v-quiet" data-om="vremove">${ICON.x} Remove</button></div></div>
       <div class="om-dlg-foot"><button type="button" class="ghost" data-om="prev">${ICON.left} Previous</button><button type="button" class="ghost" data-om="next">Next ${ICON.right}</button><span class="om-gap"></span>
-      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
+      <button type="button" class="ghost" data-om="keep">Save to library</button><button type="button" class="ghost" data-om="share">Share to an app</button><button type="button" class="ghost" data-om="downall">Download all</button><button type="button" class="btn" data-om="down">Download</button><button type="button" class="btn" data-om="vuse" hidden>Use in a post</button><button type="button" class="btn" data-om="done" data-om-close hidden>Done</button></div>`, "om-view");
     d.setAttribute("aria-labelledby", "om-view-t");
     d.addEventListener("close", () => { $("om-stage").replaceChildren(); const was = shown; if (shown && shown.url) URL.revokeObjectURL(shown.url); shown = null; if (was && was.edit && cur.length) { paint(); renderPreview(); area.querySelectorAll(".om-tile .om-box")[Math.min(was.i, cur.length - 1)]?.focus(); } });
     d.addEventListener("input", e => { if (e.target.id !== "om-alt" || !shown || !shown.edit) return; const f = cur.find(x => x.id === shown.list[shown.i].id); if (f) { f.alt = e.target.value; window.__saveComposerDraft(); } });
@@ -454,12 +454,12 @@
     return d;
   }
   const step = n => { if (shown && shown.list[shown.i + n]) show(shown.list, shown.i + n, shown.edit); };
-  /* edit = the files of the open post: alt text, cover, order, replace and remove are here too. */
-  async function show(list, i, edit = false) {
+  /* lib = the library row this window was opened from. edit = the files of the open post: alt text, cover, order, replace and remove are here too. */
+  async function show(list, i, edit = false, lib = null) {
     const d = viewer(), f = list[i]; if (!f) return;
     if (shown && shown.url) URL.revokeObjectURL(shown.url);
     const mine = shown = { list, i, edit, url: "", blob: null };
-    $("om-edit").hidden = !edit; d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="down"]').className = edit ? "ghost" : "btn";
+    $("om-edit").hidden = !edit; d.querySelector('[data-om="done"]').hidden = !edit; d.querySelector('[data-om="down"]').className = edit || lib ? "ghost" : "btn"; d.querySelector('[data-om="vuse"]').hidden = !lib;
     if (edit) { $("om-alt-box").hidden = f.kind === "video"; $("om-cover").hidden = f.kind !== "video"; $("om-alt").value = f.alt || ""; $("om-cover-now").textContent = f.cover ? "Cover at " + clock(f.cover) : "";
       d.querySelector('[data-om="vleft"]').hidden = d.querySelector('[data-om="vright"]').hidden = list.length < 2; d.querySelector('[data-om="vleft"]').disabled = !i; d.querySelector('[data-om="vright"]').disabled = i === list.length - 1; }
     $("om-view-t").textContent = f.name;
@@ -472,7 +472,7 @@
     $("om-view-m").textContent = [list.length > 1 ? i + 1 + " of " + list.length : "", f.kind === "video" ? "Video" : "Photo", rec && rec.duration ? clock(rec.duration) : "", f.w ? f.w + " x " + f.h : "", size(f.size)].filter(Boolean).join(", ");
     ["down", "keep", "share"].forEach(a => { d.querySelector(`[data-om="${a}"]`).hidden = !blob; });
     d.querySelector('[data-om="downall"]').hidden = edit || list.length < 2;
-    d.querySelector('[data-om="keep"]').hidden = !blob || library().some(x => x.id === f.id);
+    d.querySelector('[data-om="keep"]').hidden = !blob || !!lib?.saved || library().some(x => x.id === f.id);
     if (!blob) { stage.innerHTML = '<div class="empty"><b>' + esc(window.OmniSync?.fileText(f.id) || "The file is on the device where you added it.") + '</b> Add it again from Edit, or import a backup that has the files.</div>'; return; }
     let canShare = false; try { canShare = matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([blob], f.name, { type: f.mime })] }); } catch { /* not supported */ }
     d.querySelector('[data-om="share"]').hidden = edit || !canShare;
@@ -535,10 +535,11 @@
     const rows = libraryRows(q);
     grid.innerHTML = rows.length ? rows.slice(0, 200).map(r => { const n = r.f.id ? useCount(r.f.id) : 0;
       return `<div class="om-card v-tile"><div class="v-pic"><button type="button" class="om-box" data-om="libview" data-om-k="${esc(r.key)}" aria-label="Open ${esc(r.f.name)}">${rowThumb(r)}</button><button type="button" class="ghost small om-use" data-om="libuse" data-om-k="${esc(r.key)}">Use in a post</button></div>
-        <div class="om-cap"><div><div class="om-name" title="${esc(r.f.name)}">${esc(r.f.name)}</div><div class="om-meta">${[r.f.size ? size(r.f.size) : "", n ? "in " + plus(n, "post", "posts") : ""].filter(Boolean).join(", ") || (r.f.kind === "video" ? "Video" : "Picture")}</div></div>
-        <div class="acts">${kebabMenu("More actions for " + r.f.name, (r.saved ? [["Rename", "omLibrary", `["rename","${escArg(r.key)}"]`]] : [["Save to library", "omLibrary", `["keep","${escArg(r.key)}"]`]]).concat([["Download", "omLibrary", `["down","${escArg(r.key)}"]`]], r.saved ? [["Delete", "omLibrary", `["del","${escArg(r.key)}"]`, true]] : []))}</div></div></div>`; }).join("")
+        <div class="om-cap"><div><div class="om-name" title="${esc(r.f.name)}">${esc(r.f.name)}</div><div class="om-meta">${[r.f.size ? size(r.f.size) : "", n ? "in " + plus(n, "post", "posts") : ""].filter(Boolean).join(", ") || (r.f.kind === "video" ? "Video" : "")}</div></div>
+        <div class="acts">${kebabMenu("More actions for " + r.f.name, [["Use in a post", "omLibrary", `["use","${escArg(r.key)}"]`]].concat(r.saved ? [["Rename", "omLibrary", `["rename","${escArg(r.key)}"]`]] : [["Save to library", "omLibrary", `["keep","${escArg(r.key)}"]`]], [["Download", "omLibrary", `["down","${escArg(r.key)}"]`]], r.saved ? [["Delete", "omLibrary", `["del","${escArg(r.key)}"]`, true]] : []))}</div></div></div>`; }).join("")
       + (rows.length > 200 ? `<div class="empty">Showing the first 200 of ${rows.length} files. Search to find the rest.</div>` : "")
-      : q ? '<div class="empty"><b>No files match that search.</b></div>' : '<div class="empty"><b>No photos or videos yet.</b> Add the files you use often and pick them in Write a post.</div>';
+      : q ? '<div class="empty"><b>No files match that search.</b></div>' : '<div class="empty"><b>No photos or videos yet.</b> Add the files you use often.<div class="emptyact"><button type="button" class="btn" data-om="libadd">Add photo or video</button></div></div>';
+    grid.previousElementSibling.querySelector(".om-libbar").hidden = !rows.length && !q; /* the empty card has the button */
     $("om-lib-sub").textContent = "Files you use again. They are saved in this browser on this device.";
     const total = [...new Map(rows.map(r => [r.f.id || r.key, r.f.size])).values()].reduce((a, b) => a + b, 0);
     $("om-lib-tip").textContent = total ? plus(rows.length, "file", "files") + ", " + size(total) : "";
@@ -574,6 +575,7 @@
   async function libraryAction(op, key) {
     const r = rowOf(key); if (!r) return toast("This file is no longer here");
     closeMoreMenus();
+    if (op === "use") { openSection("composer"); return useRows([r]); }
     if (op === "down") { const f = await fileOf(r).catch(() => null); return f ? download([f]) : toast(window.OmniSync?.fileText(r.id) || "The file is on the device where you added it"); }
     if (op === "keep") { if (saveLibrary([{ ...r.f, at: Date.now() }, ...library()])) { paintLibrary(); toast("Saved to the library"); } return; }
     if (op === "rename") {
@@ -771,7 +773,9 @@
     else if (act === "share" && shown) { const f = shown.list[shown.i]; navigator.share({ files: [new File([shown.blob], f.name, { type: f.mime })] }).catch(() => {}); }
     else if (act === "keep" && shown) { if (saveLibrary([{ ...shown.list[shown.i], at: Date.now() }, ...library()])) { b.hidden = true; paintLibrary(); toast("Saved to the library"); } }
     else if (act === "queue") openSection("queue");
-    else if (act === "libview") { const r = rowOf(b.dataset.omK); if (!r) return; const f = r.f.id ? r.f : await fileOf(r).catch(() => null); if (f) show([f], 0); else toast("This file could not be opened"); }
+    else if (act === "libview") { const r = rowOf(b.dataset.omK); if (!r) return; const f = r.f.id ? r.f : await fileOf(r).catch(() => null); if (f) show([f], 0, false, r); else toast("This file could not be opened"); }
+    else if (act === "vuse" && shown) { const f = shown.list[shown.i]; $("om-view").close(); openSection("composer"); await useRows([{ f }]); }
+    else if (act === "libadd") $("om-lib-file").click();
     else if (act === "libuse") { const r = rowOf(b.dataset.omK); if (!r) return; openSection("composer"); await useRows([r]); }
     else if (act === "pickok") { const rows = picked().map(rowOf).filter(Boolean); $("om-pick").close(); await useRows(rows); }
     else if (act === "uselink") { $("om-pick").close(); useMediaInComposer(b.dataset.omV); }

@@ -2754,7 +2754,7 @@ html.kb-open #bottomnav{display:none!important}
 #s-library .hintline{margin-block:var(--space-2) 0}
 #s-library .hintline.warn,#s-library .lib-count.warn,.lib-dialog .hintline.warn{color:var(--color-warning)}
 #s-library .lib-problem,.lib-dialog .hintline.over{color:var(--color-danger)}
-#s-library.is-searching :is(.lib-tool,.lib-csv,.tab-ind){display:none}
+#s-library.is-searching :is(.lib-tool,.lib-csv,.tab-ind){display:none!important}
 #s-library .libgroup{margin-block-start:var(--space-5)}
 #s-library.is-searching .sectitle{margin-block-end:var(--space-3)}
 #s-library #lib-count{flex:none;white-space:nowrap}
@@ -3613,6 +3613,9 @@ body .section:not(#s-dashboard)#s-library [data-libgroup="csv"] .sectitle+.sub{m
   #s-library .om-libbar{width:100%;flex-direction:column-reverse;align-items:stretch;gap:8px}
   #s-library .om-libbar .filepick-btn{width:100%;justify-content:center;text-align:center}
   body #s-library .om-card .om-use{min-height:44px;inset:auto 8px 8px;padding:0 8px}
+  #s-library .om-cap .om-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+  #s-library .lib-head>.lib-acts{width:100%}
+  #s-library .lib-head>.lib-acts>button{flex:1 1 0;padding-inline:8px}
   #s-library [data-libgroup="media"]>.row{grid-template-columns:minmax(0,1fr)}
   body .section:not(#s-dashboard)#s-library .lib-card-foot :is(.ghost,.v-quiet){min-height:44px}
   body .section:not(#s-dashboard)#s-library #media-list>.item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 12px;align-items:start;padding-block-end:4px;--v-inset:68px}
