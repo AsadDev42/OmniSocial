@@ -1,9 +1,10 @@
-# Active Context — v108 WhatsApp Unslop Single-Page Hub & Global P0 Design Fixes
+# Active Context — v124 Live Sync, Update-Check Fix & Audit Remediation
 
-- **Branch / Worktree**: `feat/gsd-v108-whatsapp-unslop` off `origin/main` (`cf899d4` `v107`).
-- **Active Skill Stack (`skill-router`)**: Mandatory Tri-Stack (`GSD` + `Roo Code/RooFlow` + `Ralph Loop`) + `superpowers:writing-plans` + `unslop` / `unslop-ui` / `anti-ui-slop` + `ui-ux-designer`.
-- **Previous Release Shipped**: `v107` (`cf899d4`, pushed to `origin/main`) — Messages & Comments Master-Detail UX revamp with separate sidebar tabs, `7/7` CI gate, `36/36` tests green.
-- **Current Focus (`v108`)**:
-  1. Complete single-page **WhatsApp (`#s-whatsapp`)** UX/UI overhaul: 4-tab Hub (`Chats` · `Automation` · `Tools & Profile` · `Setup`), Master-Detail chat desktop split + mobile full-screen thread drill-down, true left/right bubbles, visible Takeover/Assign/Resolve/Save-to-Contacts bar, inline `Reply / Internal note / Saved replies` composer switcher, zero overlapping `<details>`, zero duplicate headings/subtitles.
-  2. Global P0 fixes from the 18-screen overall design audit: flush mobile `#bottomnav` (zero bottom text bleed), WCAG AA dark/light contrast fixes (`1.85:1 → >5.5:1`, `4.23:1 → 5.7:1`, `4.41:1 → 6.0:1`), `design-tokens.css` violet accent alignment, My Team orphaned subtitle fix.
-- **Plan Doc**: `docs/superpowers/plans/2026-12-23-whatsapp-unslop-v108.md`.
+- **Branch**: `fix/v124-update-and-vercel` off `origin/main` (`ea2572c0`, PR #164 `v123`).
+- **Previous Releases Shipped**: `v122` (PR #163 final 40-role audit fixes), `v123` (PR #164 empty initial workspace).
+- **Current Focus (`v124`)**:
+  1. Fix `update-check.js` `controllerchange` cache-busting bug (fetch fresh `version.json` instead of passing `"new"` / falling back to stale `APP_VERSION`).
+  2. Remove unconditional background `../sw.js` precaching from `website/website.js` (`audit #77`).
+  3. Align `website/index.html` FAQ backup path (`Settings > Backup`, `audit #52`), `website/pricing.html` meta description, `website/changelog.html` (PR #163, #164, v124), and `sitemap.xml` (`2026-12-28`).
+  4. Sync Vercel (`https://omnisocial-three.vercel.app`, previously stuck on Dec 17) and GitHub Pages (`main`) on `v124`.
+- **Open Blockers**: Live backend server not deployed (`SERVER_URL = ""`), root-host `robots.txt` 404 on GitHub Pages, Analytics no-account note (`#38`), Backup SVG import restore (`#50`), old-label website films, Dependabot PR #155, full `app.js` `innerHTML` taint scan on Colab.

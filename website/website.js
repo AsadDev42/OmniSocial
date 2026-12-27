@@ -295,12 +295,8 @@ if(tryForm)tryForm.addEventListener("submit",function(e){
   location.href="../index.html#composer";
 });
 
-// Cycle 26 (688): the website registers the same service worker
-// as the tool, so a first visit here also works offline later.
-if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
-  /* after the page itself has loaded */
-  addEventListener("load",function(){setTimeout(function(){navigator.serviceWorker.register("../sw.js").catch(function(){});},1500);});
-}
+// Website pages no longer pre-cache the entire app shell in the background (audit #77).
+// Opening the app (index.html) registers sw.js after load so app users still work offline.
 
 /* Questions page: search in questions and answers */
 (function(){
