@@ -4,6 +4,7 @@ This is the cumulative OmniSocial decision log, scoped to the product; no person
 
 | When | Decision and reason | Keep this from regressing |
 |---|---|---|
+| Dec 28 (live sync & audit) | Audit the live deployment, explain why it looked outdated (Vercel was stuck on Dec 17 with no `version.json`), apply safe fixes, and update Vercel with the latest build. | Keep Vercel (`omnisocial-three.vercel.app`) and GitHub Pages (`main`) on the same version; never let `controllerchange` bust with a stale `APP_VERSION`; keep marketing visits free of background app precaching. |
 | Dec 27 (first visit) | A new person starts with an empty app, not with an invented studio. | Data appears only after "Fill this workspace". Existing data is never removed by an update. |
 | Dec 27 (final audit) | Audit the live version once more, fix what is found and put that live too. | Compare the page width with the phone width that was set, not with the window: a page that is too wide widens the window as well. |
 | Dec 27 (whole platform) | Question every section, button and popup, one picture each, phone first. Fix what is found, put it live, audit again. | Counts are reported as they are. Partial is never called complete. |

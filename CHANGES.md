@@ -2,6 +2,15 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 28 — GSD v124 Live update-check fix, website SW trim, and Vercel sync
+
+- **`update-check.js`**: On `controllerchange`, fetches `version.json` fresh instead of passing `"new"` (which fell back to the old `APP_VERSION` when busting HTTP caches). Unknown target versions now bust with `?omni-bust=<timestamp>`.
+- **`website/website.js`**: Removed the unconditional `load + 1500ms` registration of `../sw.js` so visitors reading only the marketing website no longer download the 113-file app shell in the background (`audit #77`). Opening `index.html` still registers `sw.js` after load.
+- **`website/index.html`**, **`website/pricing.html`**, **`website/changelog.html`**, **`sitemap.xml`**: Fixed the FAQ backup path (`Settings > Backup`), clarified pricing meta descriptions (`no limits today`, paid plans not charged yet), added separate changelog entries for PR #163 (v122), PR #164 (v123), and v124, and synced `dateModified` / `lastmod` to `2026-12-28`.
+- **`.roo/memory-bank/`**: Caught up from `v108` to `v124`.
+- **Deployment**: Redeploying Vercel (`omnisocial-three.vercel.app`, previously stuck on Dec 17) alongside GitHub Pages (`main`).
+- **Still open**: Live backend (`SERVER_URL = ""`), root-host `robots.txt` (`404` at `asaddev42.github.io/robots.txt`), Analytics no-account note (`#38`), Backup SVG library restore (`#50`), films with old labels, Dependabot PR #155, and full `app.js` `innerHTML` scan + backend suite on Colab.
+
 ## Dec 27 — GSD v123 A new workspace starts empty
 
 - **First visit**: no invented posts, people or numbers. Every page says what to do first. The project in Sites & Funnels that nobody made is gone too.

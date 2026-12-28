@@ -199,8 +199,8 @@ test('Cycle26 677/682/683/684/685/688/690: tool/website nishaan', () => {
   const site = fs.readFileSync(path.join(root, 'website', 'website.js'), 'utf8');
   assert.ok(site.includes('Cycle 26 (677)'), 'website media jaanch hai');
   assert.ok(site.includes('does not look like a web link'), 'saaf wajah ati hai');
-  assert.ok(site.includes('Cycle 26 (688)'), 'website SW register karti hai');
-  assert.ok(site.includes('navigator.serviceWorker.register("../sw.js")'));
+  assert.ok(!/navigator\.serviceWorker\.register\(/.test(site), 'audit #77: website does not precache the app SW in the background');
+  assert.ok(app.includes('serviceWorker.register('), 'the app itself still registers sw.js');
   const theme = fs.readFileSync(path.join(root, 'theme.js'), 'utf8');
   assert.ok(theme.includes('Cycle 26 (690)'), 'theme-color theme ke saath hai');
 });

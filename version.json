@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v123",
- "notes": "A new workspace starts empty. What you already have stays.",
- "released": "2026-12-27",
- "version": "123"
+ "cache": "omnisocial-v124",
+ "notes": "Fixed service-worker update cache busting, stopped website background app downloads, synced changelog and pricing copy, and synced Vercel.",
+ "released": "2026-12-28",
+ "version": "124"
 }

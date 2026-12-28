@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "123";
+  var APP_VERSION = "124";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -59,8 +59,9 @@
     /* Clear Cache Storage + unregister service workers + re-fetch versioned
        shell assets using the latest target version (never a stale hardcoded
        revision) with cache:"reload" so HTTP caches refresh before reload. */
-    var v = (targetVersion && /^\d+$/.test(String(targetVersion))) ? String(targetVersion) : APP_VERSION;
-    var q = "?v=" + v;
+    var stamp = Date.now();
+    var hasNum = targetVersion && /^\d+$/.test(String(targetVersion));
+    var q = hasNum ? ("?v=" + String(targetVersion)) : ("?omni-bust=" + stamp);
     var finished = false;
     var done = function () {
       if (finished) return;
@@ -93,7 +94,6 @@
     }
     Promise.all(jobs)
       .then(function () {
-        var stamp = Date.now();
         return Promise.all([
           bust("index.html?omni-bust=" + stamp),
           bust("sw.js?omni-bust=" + stamp),
@@ -191,7 +191,12 @@
   if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
     var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (hadController) showGate("new");
+      if (!hadController) return;
+      /* Fetch the real version first so cache busting targets the new release, not the old APP_VERSION. */
+      fetch("version.json?check=" + Date.now(), { cache: "no-store" })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) { showGate(data && data.version ? String(data.version) : ""); })
+        .catch(function () { showGate(""); });
     });
     navigator.serviceWorker.getRegistration().then(function (reg) {
       if (!reg) return;
