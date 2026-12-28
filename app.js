@@ -3497,7 +3497,7 @@ function bulkAdd(){
     if(date&&!validDate(date)){skipped.push({e:e,why:"date is not valid"});return;}
     if(platformRaw!==null){
       const resolved=resolvePlatform(platformRaw);
-      if(!resolved){skipped.push({e:e,why:"platform not recognised ("+platformRaw+")"});return;}
+      if(!resolved){skipped.push({e:e,why:"platform not recognized ("+platformRaw+")"});return;}
       plat=resolved;
       if(["linkedin","facebook"].includes(platformRaw.trim().toLowerCase()))
         notes.push("Line "+e.lineNo+": \""+platformRaw+"\" was interpreted as "+plat+". For a Page, write \""+plat.replace("Profile","Page")+"\".");
@@ -6470,6 +6470,7 @@ function paintInboxLogForm(){
   const sum=document.getElementById("in-log-title"),lbl=document.querySelector('label[for="in-message"]');
   if(sum)sum.textContent=comment?"Log comment":"Log message";
   if(lbl)lbl.textContent=comment?"Comment":"Message";
+  document.getElementById("in-message").setAttribute("aria-label",comment?"Comment":"Message");
 }
 function addInbox(another){
   const msgEl=document.getElementById("in-message");
@@ -7452,7 +7453,7 @@ function anRhythm(c){
   const best=bt.time||bt.day?`<b>${esc([bt.day?AN_DOW[bt.day.k]:"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase():""].filter(Boolean).join(" and ").replace(/^./,x=>x.toUpperCase()))}</b><span>${[bt.day?AN_DOW[bt.day.k]+" posts get "+up(bt.day):"",bt.time?AN_PARTS[bt.time.k][0].toLowerCase()+" posts get "+up(bt.time):""].filter(Boolean).join(", ").replace(/^./,x=>x.toUpperCase())}. Based on ${bt.use.length} posts with results.</span>`
     :bt.enough?`<b>No time stands out yet</b><span>Your ${bt.use.length} posts with results do about the same at every time. Try a new one.</span>`
     :`<b>Not enough data yet</b><span>Add the reach of ${plural(more,"more post","more posts")}, two or more per account. Your best time then shows here.</span><span class="an-meter" role="img" aria-label="${bt.use.length} of ${bt.need} posts ready"><i data-dyn="width:${bt.use.length/bt.need*100}%"></i></span><small>${bt.use.length} of ${bt.need} posts ready</small>`;
-  return `<section class="panel an-rhythm"><div class="an-h"><div><h3 class="ad-ct">When you post</h3><p class="ad-cs">${byRes?"Average reach of posted posts, all time":"Posted, planned and late posts"+(c.days?" in this view":"")}</p></div>${bt.cells.length?`<div class="an-seg" role="group" aria-label="Colour the grid by"><button type="button" aria-pressed="${!byRes}" data-an="heat" data-v="posts" data-fkey="an-heat-p">Posts</button><button type="button" aria-pressed="${byRes}" data-an="heat" data-v="results" data-fkey="an-heat-r">Reach</button></div>`:""}</div>${grid}<div class="an-time"><h4>Best time to post</h4>${best}</div></section>`;
+  return `<section class="panel an-rhythm"><div class="an-h"><div><h3 class="ad-ct">When you post</h3><p class="ad-cs">${byRes?"Average reach of posted posts, all time":"Posted, planned and late posts"+(c.days?" in this view":"")}</p></div>${bt.cells.length?`<div class="an-seg" role="group" aria-label="Color the grid by"><button type="button" aria-pressed="${!byRes}" data-an="heat" data-v="posts" data-fkey="an-heat-p">Posts</button><button type="button" aria-pressed="${byRes}" data-an="heat" data-v="results" data-fkey="an-heat-r">Reach</button></div>`:""}</div>${grid}<div class="an-time"><h4>Best time to post</h4>${best}</div></section>`;
 }
 function anCompare(){
   const el=document.getElementById("an-compare");if(!el)return;
@@ -7695,7 +7696,7 @@ function renderAnalyticsDash(){
   const cmp=document.getElementById("an-compare"),real=stats.length>0;if(cmp){const fold=cmp.parentElement;fold.hidden=!real;fold.previousElementSibling.hidden=!real;}
   const act=document.activeElement,fkey=act&&box.contains(act)?act.dataset.fkey:"";
   if(!anyStats&&!posts.length){
-    box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyse yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
+    box.innerHTML='<div class="empty ad-empty"><b>Nothing to analyze yet.</b> Write a post to see your posting rhythm, or log follower numbers to see growth.<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'["composer"]\'>Write a post</button><button type="button" class="ghost" data-act="openLog" data-ev="click">Log numbers</button></div></div>';
     return;
   }
   /* ---- Numbers at a glance; each one opens its chart ---- */
@@ -8573,7 +8574,7 @@ function renderBioPage(){
     <button type="button" class="ghost" data-act="downloadBioPage" data-ev="click">Download the page</button>
     <div class="lib-online" id="bio-online"></div>`;
   if(!box.firstElementChild)box.innerHTML=`<div class="lib-page-head"><h3 class="lib-sub">What visitors see</h3>
-    <div class="seg" role="group" aria-label="Page colours">${["light","dark"].map(t=>`<button type="button" class="chipbtn" data-bio-theme="${t}" data-act="saveBioPage" data-ev="click" data-args='["theme","${t}"]'>${t==="light"?"Light":"Dark"}</button>`).join("")}</div></div>
+    <div class="seg" role="group" aria-label="Page colors">${["light","dark"].map(t=>`<button type="button" class="chipbtn" data-bio-theme="${t}" data-act="saveBioPage" data-ev="click" data-args='["theme","${t}"]'>${t==="light"?"Light":"Dark"}</button>`).join("")}</div></div>
     <div class="lib-phone" id="bio-preview" role="region" aria-label="Preview of your bio page" tabindex="0"></div>`;
   const p=bioPage(),t=document.getElementById("bio-page-title"),a=document.getElementById("bio-page-about");
   t.placeholder=bioTitle();if(document.activeElement!==t)t.value=p.title;if(document.activeElement!==a)a.value=p.about;
@@ -10054,12 +10055,15 @@ function beNeed(id,text){
     el.addEventListener("input",()=>{p.textContent="";el.removeAttribute("aria-invalid");});}
   p.textContent=text;el.setAttribute("aria-invalid","true");el.setAttribute("aria-describedby",p.id);el.focus();
 }
+/* A full web address, or this computer. "not-a-url" alone is only a word. */
+function beAddressOk(v){try{const h=new URL(v).hostname;return h==="localhost"||h.includes(".")||h.startsWith("[")}catch(e){return false}}
 async function backendAuth(mode,btn){return withBusy(btn,()=>backendAuthInner(mode));}
 async function backendAuthInner(mode){
   setBackendUrlFromInput();
   backend.email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
   const pass=document.getElementById("be-pass").value;
   if(!backend.url)return beNeed("be-url","Enter the server address.");
+  if(!beAddressOk(backend.url))return beNeed("be-url","This is not a server address. Example: https://api.example.com");
   if(!backend.email)return beNeed("be-email","Enter your email.");
   if(!pass)return beNeed("be-pass","Enter your password.");
   /* The server keeps queue, links and team posts per sign-in, so the same one in two workspaces would mix two clients */
@@ -10112,6 +10116,7 @@ async function forgotPassword(btn){
   setBackendUrlFromInput();
   backend.email=document.getElementById("be-email").value.trim().toLowerCase(); /* Cycle 21 (568) */
   if(!backend.url)return beNeed("be-url","Enter the server address.");
+  if(!beAddressOk(backend.url))return beNeed("be-url","This is not a server address. Example: https://api.example.com");
   if(!backend.email)return beNeed("be-email","Enter your email.");
   if(!(await confirmBackendHost("Your email")))return; /* Cycle 21 (557) */
   return withBusy(btn,async()=>{
@@ -10126,6 +10131,7 @@ async function forgotPassword(btn){
 async function resetWithToken(btn){
   setBackendUrlFromInput();
   if(!backend.url)return beNeed("be-url","Enter the server address.");
+  if(!beAddressOk(backend.url))return beNeed("be-url","This is not a server address. Example: https://api.example.com");
   const token=await askPrompt("Enter the code from your email");
   if(token===null||!token.trim())return;
   const next=await askPrompt("Enter a new password (at least 8 characters)","","password");
@@ -10143,6 +10149,7 @@ async function resetWithToken(btn){
 async function verifyEmailFlow(btn){
   setBackendUrlFromInput();
   if(!backend.url)return beNeed("be-url","Enter the server address.");
+  if(!beAddressOk(backend.url))return beNeed("be-url","This is not a server address. Example: https://api.example.com");
   const token=await askPrompt("Code from your email. Leave it empty to get a new one.");
   if(token===null)return;
   if(token.trim()&&!(await confirmBackendHost("Your code")))return; /* Cycle 21 (557) */
@@ -12089,7 +12096,7 @@ function compAddHint(text,bad){const el=document.getElementById("comp-add-hint")
 function compReadLink(){
   const el=document.getElementById("comp-handle"),v=el.value.trim(),x=compFromLink(v),sel=document.getElementById("comp-platform"),name=document.getElementById("comp-name");
   if(x){sel.value=x.platform;paintPlatSelect("comp-platform","comp-platform-ico");if(x.handle&&!x.post&&(!name.value.trim()||name.dataset.auto===name.value)){name.value=compNameOf(x.handle);name.dataset.auto=name.value;}}
-  compAddHint(!v?"":x?.post?"This is a post. Paste the profile link, or save it under Posts that work.":x?`Found: ${esc(x.platform)}${x.handle?", "+esc(x.handle):". Write their name too."}`:/^https?:|\.[a-z]{2,}\//i.test(v)?"This address is not one we recognise. Choose the platform and write the name.":"",x?.post);
+  compAddHint(!v?"":x?.post?"This is a post. Paste the profile link, or save it under Posts that work.":x?`Found: ${esc(x.platform)}${x.handle?", "+esc(x.handle):". Write their name too."}`:/^https?:|\.[a-z]{2,}\//i.test(v)?"This address is not one we recognize. Choose the platform and write the name.":"",x?.post);
 }
 (function compAddWire(){
   const box=document.getElementById("comp-add"),h=document.getElementById("comp-handle");if(!box||!h)return;
@@ -12456,7 +12463,7 @@ function parseCompetitorLines(text,defPlat){
     if(!fresh.length){err.textContent=competitors.length>=200?"The list is full at 200.":"All of those are already in your list.";return;}
     if(!saveCompetitors()){competitors=before;return;}
     compUi.adding=false;dlg.close();document.getElementById("comp-ai-paste").value="";compMark(fresh[0].id);
-    toast(plural(fresh.length,"competitor","competitors")+" added"+(skipped?", "+skipped+" already in your list":"")+(found.unread?", "+plural(found.unread,"line","lines")+" not recognised":""),()=>{const gone=new Set(fresh);competitors=competitors.filter(c=>!gone.has(c));saveCompetitors();renderCompetitors();});});
+    toast(plural(fresh.length,"competitor","competitors")+" added"+(skipped?", "+skipped+" already in your list":"")+(found.unread?", "+plural(found.unread,"line","lines")+" not recognized":""),()=>{const gone=new Set(fresh);competitors=competitors.filter(c=>!gone.has(c));saveCompetitors();renderCompetitors();});});
 })();
 /* Date picker: replaces the browser's grey date popup with one that matches the app (Monday first, quick picks, keyboard) */
 (function(){

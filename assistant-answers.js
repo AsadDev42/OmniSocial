@@ -504,7 +504,7 @@
   /* Each theme: words that point to it, hashtags, then hooks, bodies and calls to action in English and Roman Urdu. */
   const THEMES = [
     { p: 6, k: /^(wedding|weddings|shadi|shaadi|nikah|barat|baraat|walima|valima|mehndi|mehendi|mayun|bride|bridal|groom|dulha|dulhan|engagement|mangni)$/, tag: "wedding weddingfilm weddingreel bridal weddingday shaadi nikah",
-      en: [["Months of planning. One day. This is how it felt.", "The quiet minute before everything starts is our favourite part.", "Ten years from now, this is what you will want to watch.", "The photos show how it looked. The film shows how it felt."],
+      en: [["Months of planning. One day. This is how it felt.", "The quiet minute before everything starts is our favorite part.", "Ten years from now, this is what you will want to watch.", "The photos show how it looked. The film shows how it felt."],
         ["We kept the small moments in: the nervous laugh, the long hug, the song everyone knew.", "No long speeches, no filler. Only the parts the family talks about at breakfast the next day.", "Every wedding has one moment nobody planned. We always leave the camera running for it."],
         ["Getting married this season? Send us your date and we will tell you if it is free.", "Save this for your own wedding list.", "Tag the couple who needs to see this."]],
       ur: [["Mahinon ki tayyari, aur din pal bhar mein guzar gaya.", "Sab se khoobsurat lamha woh hota hai jo kisi ne plan nahi kiya.", "Das saal baad bhi yehi film dekhne ka dil karega.", "Tasveer batati hai kaisa laga, film batati hai kaisa mehsoos hua."],
@@ -568,7 +568,7 @@
         ["Aglay session ke liye save kar lein.", "Trial class ke liye message karein.", "Us dost ko tag karein jo roz kal kehta hai."]] },
     { p: 4, k: /^(fashion|clothes|clothing|dress|dresses|kapray|kapre|lawn|kurta|suit|suits|abaya|jewellery|jewelry|shoes|bag|bags|makeup|beauty|salon|skincare|hair|nails|parlour|parlor|facial)$/, tag: "style ootd fashionreel beauty newcollection",
       en: [["The kind of thing you reach for twice a week.", "Simple from far, detailed up close.", "One look, three ways to wear it.", "Look at the finish, not the filter."],
-        ["Soft on the skin, neat at the edges and easy to look after.", "Made for long days, not only for photos.", "Pick your colour first. The rest is easy."],
+        ["Soft on the skin, neat at the edges and easy to look after.", "Made for long days, not only for photos.", "Pick your color first. The rest is easy."],
         ["Message us for sizes and price.", "Save the look you would wear first.", "Which one is yours: one, two or three?"]],
       ur: [["Woh cheez jo haftay mein do dafa pehnne ka dil kare.", "Door se simple, qareeb se detail.", "Aik look, teen andaaz.", "Filter nahi, finishing dekhein."],
         ["Naram, saaf silai aur sambhalna aasan.", "Sirf tasveer ke liye nahi, lambay din ke liye bhi.", "Pehle colour pasand karein. Baqi aasan hai."],
@@ -583,7 +583,7 @@
     { p: 3, k: /^(eid|ramadan|ramzan|ramazan|bakra|independence|azadi|christmas|diwali|birthday|salgirah|anniversary|mothers|fathers|celebration)$/, tag: "celebration family together festive",
       en: [["The house is loud today, and we would not change it.", "Good food, old jokes and everyone at one table.", "A small wish from all of us.", "Some days are for work. Not this one."],
         ["Thank you for being with us this year. It means more than a post can say.", "Take the photo, then put the phone away for a while.", "From our team to your family: have a calm and happy day."],
-        ["Tell us how you are spending the day.", "Send this to someone you have not called yet.", "Share your favourite tradition below."]],
+        ["Tell us how you are spending the day.", "Send this to someone you have not called yet.", "Share your favorite tradition below."]],
       ur: [["Aaj ghar mein shor hai, aur yehi acha lag raha hai.", "Acha khana, puranay mazaq aur sab aik jagah.", "Hum sab ki taraf se aik chhoti si dua.", "Kuch din kaam ke liye hotay hain. Aaj nahi."],
         ["Is saal hamare saath rehne ka shukriya. Yeh aik post se zyada hai.", "Tasveer lein, phir thori dair phone rakh dein.", "Hamari team ki taraf se aap ke ghar walon ke liye bohat si duaein."],
         ["Aap ka din kaisa guzar raha hai? Batayein.", "Usay bhejein jise abhi tak call nahi ki.", "Apni pasand ki riwayat neechay likhein."]] },
@@ -610,7 +610,7 @@
   };
   const TAG_MAX = { "Instagram": 5, "TikTok": 5, "YouTube": 3, "LinkedIn Profile": 3, "LinkedIn Page": 3, "X (Twitter)": 1, "Threads": 1, "Facebook Page": 3, "Facebook Group": 2, "Pinterest": 4 };
   const URDU = /^(ke|kay|ki|ka|ko|liye|liay|likho|likh|likhein|likhdo|likhna|banao|bana|banado|do|dein|dedo|mujhe|mujhy|chahiye|chahye|chahiay|hai|hain|wala|wali|mein|aik|ek|par|pe|shadi|shaadi|kapray|mera|meri|hamara|hamari|apni|apna|karo|kar|kro|aur|sath|saath|kuch)$/;
-  const FORMAT = /^(reels?|videos?|shorts?|clips?|posts?|story|stories|carousels?|photos?|pictures?|pics?|images?|status)$/;
+  const FORMAT = /^(tweets?|reels?|videos?|shorts?|clips?|posts?|story|stories|carousels?|photos?|pictures?|pics?|images?|status)$/;
   const isUrdu = q => /\b(roman )?urdu\b/i.test(q) && !/\bin english\b/i.test(q) ? true : /\bin english\b|\benglish (mein|main|me|ma)\b/i.test(q) ? false : words(q).filter(w => URDU.test(w)).length >= 2;
   const toneOf = q => { const w = words(q); return Object.keys(TONES).find(k => w.some(x => TONES[k].k.test(x))) || ""; };
 
@@ -618,7 +618,7 @@
   function topicOf(q) {
     let t = " " + String(q).replace(/[“”"]/g, " ").replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "") + " ";
     t = t.replace(/\b(please|plz|can you|could you|will you|i need|i want|help me|give me|suggest( me)?|mujhe|mujhy)\b/gi, " ")
-      .replace(/\b(write|create|make|draft|generate|need|want)\b(?=.*\b(captions?|hooks?|posts?|text)\b)/i, " ")
+      .replace(/\b(write|create|make|draft|generate|need|want)\b(?=.*\b(captions?|hooks?|posts?|text|tweets?|reels?|carousels?|story|stories)\b)/i, " ")
       .replace(/\b(likh ?do|likh dein|likho|likhein|likhna hai|likh|bana ?do|bana dein|banao|bana|de ?do|dein|chahiye|chahye|chahiay)\b/gi, " ")
       .replace(/\b(ke|kay|k) ba+re? (mein|main|me|ma)\b/gi, " ").replace(/\b(roman )?(urdu|english)\b(?=.*\b(captions?|hooks?|posts?|text)\b)/gi, " ")
       .replace(/\b(in|with) (a )?(roman )?(urdu|english)( and english| and urdu)?\b|\b(roman )?(urdu|english) (mein|main|me|ma)\b/gi, " ")
@@ -634,7 +634,7 @@
     return cut(w.join(" ").replace(/^[,:\-\s]+|[,:\-\s]+$/g, ""), 90);
   }
   function parseCaption(q) {
-    return { topic: topicOf(q), platform: platformIn(q) || (words(q).includes("reel") || words(q).includes("reels") ? "Instagram" : ""), tone: toneOf(q), lang: isUrdu(q) ? "ur" : "en",
+    return { topic: topicOf(q), platform: platformIn(q) || (/\btweets?\b/i.test(q) ? "X (Twitter)" : "") || (words(q).includes("reel") || words(q).includes("reels") ? "Instagram" : ""), tone: toneOf(q), lang: isUrdu(q) ? "ur" : "en",
       short: /\b(short|one line|chhota|chota|choti|chhoti)\b/i.test(q), n: 0 };
   }
   const themeOf = topic => {
@@ -1157,8 +1157,9 @@
     if (!(await askConfirm("Move this " + p.platform + " post " + (p.date ? "from " + when(p.date, p.time) + " " : "") + "to " + when(s.date, s.time) + "?" + (clash ? " Another " + p.platform + " post already has this time." : ""), { okLabel: "Move post" }))) return;
     const before = { date: p.date || "", time: p.time || "", history: [...(p.history || [])] };
     addHistory(p, "Moved from " + (p.date ? p.date + " " + (p.time || "") : "no date") + " to " + s.date + " " + s.time); Object.assign(p, s);
-    const keep = () => { if (store.set("sm-posts", posts)) refreshPostViews(); render(); };
-    keep(); toast("Moved to " + when(s.date, s.time) + (p.status === "ready" ? "" : ". It is still " + STATUS_LABEL[p.status].toLowerCase()), () => { const cur = postOf(id); if (cur) Object.assign(cur, before); keep(); });
+    const keep = () => { const ok = store.set("sm-posts", posts); if (ok) refreshPostViews(); render(); return ok; };
+    if (!keep()) { Object.assign(p, before); render(); return toast("Could not save. Browser storage may be full."); }
+    toast("Moved to " + when(s.date, s.time) + (p.status === "ready" ? "" : ". It is still " + STATUS_LABEL[p.status].toLowerCase()), () => { const cur = postOf(id); if (cur) Object.assign(cur, before); keep(); });
   }
   function saveCaption(m) {
     const c = m.cap, src = c.from && postOf(c.from), plat = LIMITS[c.platform] ? c.platform : "Instagram"; if (!String(c.text || "").trim()) return toast("The draft is empty. Write something first");

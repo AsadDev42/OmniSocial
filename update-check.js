@@ -10,7 +10,7 @@
      the next successful check decides. */
 (function () {
   "use strict";
-  var APP_VERSION = "124";
+  var APP_VERSION = "125";
   window.OMNISOCIAL_VERSION = APP_VERSION;
   var gateShown = false;
   var checking = false;
@@ -155,7 +155,8 @@
           bust("client-approval.js" + q), bust("client-approval.css" + q), bust("topics.js" + q), bust("topics.css" + q), bust("auth.js" + q), bust("auth.css" + q),
           bust("meta-inbox.js" + q),
           bust("yt-comments.js" + q),
-          bust("listening.js" + q)
+          bust("listening.js" + q),
+          bust("shadcn.css" + q), bust("site-preview.css" + q), bust("vendor/fflate/fflate-0.8.4.min.js" + q), bust("page-chrome.css" + q), bust("page-chrome.js" + q), bust("help.css" + q)
         ]);
       })
       .then(done, done);

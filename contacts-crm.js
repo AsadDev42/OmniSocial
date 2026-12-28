@@ -1121,7 +1121,12 @@
       if (Array.isArray(rawOpt)) {
         optOutSet = new Set(rawOpt.map(x => norm(typeof x === "string" ? x : x?.brand)).filter(Boolean));
       }
-    } catch {}
+    } catch {
+      // Without this list a brand that said no would come in as someone to write to.
+      notify("The list of brands that said no could not be read. Nothing was added.");
+      return;
+    }
+    let unread = false;
 
     try {
       const out = JSON.parse(localStorage.getItem("sm-outreach") || "[]");
@@ -1155,7 +1160,7 @@
           if (contacts.length > before) imported++;
         }
       }
-    } catch {}
+    } catch { unread = true; }
 
     try {
       const inb = JSON.parse(localStorage.getItem("sm-inbox") || "[]");
@@ -1180,12 +1185,12 @@
           if (contacts.length > before) imported++;
         }
       }
-    } catch {}
+    } catch { unread = true; }
 
       // WhatsApp's browser-local store is never a CRM source.
       if (!scanned) {
         render();
-        notify("Nothing in Outreach, Messages or Comments to sync yet");
+        notify(unread ? "Outreach or Messages could not be read in this browser" : "Nothing in Outreach, Messages or Comments to sync yet");
         return;
       }
       if (!save()) {
@@ -1979,7 +1984,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "omnisocial-contacts-" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.download = "omnisocial-contacts-" + new Date().toLocaleDateString("sv-SE") + ".csv";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -2060,7 +2065,7 @@
   const ownField = label => crmPrefs().fields.find(f => norm(f.label) === norm(label));
   const csvColumns = head => head.map(h => CSV_HEADER_MAP[String(h || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "")] || (ownField(h) ? "own:" + ownField(h).id : ""));
   // Exported cells that start with a sign carry a quote mark in front, so a spreadsheet never runs them. Take it off again.
-  const csvCell = v => String(v ?? "").trim().replace(/^'(?=\s*[=+\-@|])/, "");
+  const csvCell = v => String(v ?? "").trim().replace(/^'(?='?\s*[=+\-@|]|'?[\t\r])/, "");
 
   // Turns CSV rows into people for Contacts. A row without a name, email, phone or handle becomes null.
   function csvPeople(rows, colMap, defaults = {}) {

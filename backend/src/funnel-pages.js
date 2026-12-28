@@ -126,6 +126,8 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
     const next = randomUUID(), at = new Date().toISOString();
     db.exec('BEGIN IMMEDIATE');
     try {
+      // Another server on the same database can save between the check above and this point.
+      if ((mine.get(req.userId, req.params.project)?.version ?? null) !== (version ?? null)) { db.exec('ROLLBACK'); return conflict(res); }
       if (old) db.prepare('UPDATE funnel_sites SET name=?,version=?,online=?,forms=?,updated_at=? WHERE id=?').run(title, next, online ? 1 : 0, JSON.stringify(forms), at, old.id);
       else {
         const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'page';
@@ -150,7 +152,7 @@ module.exports = function installFunnelPages(app, db, auth, rateLimit) {
     if (!project(req, res)) return;
     const row = mine.get(req.userId, req.params.project);
     if (row && row.version !== req.body?.version) return conflict(res);
-    if (row) db.prepare('DELETE FROM funnel_sites WHERE id=?').run(row.id);
+    if (row && !Number(db.prepare('DELETE FROM funnel_sites WHERE id=? AND version=?').run(row.id, row.version).changes)) return conflict(res);
     res.json({ ok: true, site: null });
   });
 

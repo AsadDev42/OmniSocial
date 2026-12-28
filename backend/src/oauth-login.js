@@ -10,6 +10,7 @@ const dns = require('node:dns');
 const { encryptToken, decryptToken } = require('./crypto-box');
 const { hashPasswordAsync, signToken } = require('./auth');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
+const { safeFetch } = require('./pinned-fetch');
 const { ensureWorkspace } = require('./connect-team');
 const { rollbackIfActive } = require('./sqlite-transactions');
 
@@ -248,7 +249,7 @@ async function ssrfSafeFetchJson(rawUrl, {
   if (typeof fetchImpl !== 'function') {
     throw new Error('No fetch implementation available for SSO requests.');
   }
-  const res = await fetchImpl(urlCheck.url, {
+  const res = await safeFetch(fetchImpl)(urlCheck.url, {
     method,
     headers: {
       Accept: 'application/json',
@@ -428,6 +429,12 @@ async function verifyOidcIdToken(idToken, {
   }
   if (header.crit !== undefined) {
     return { valid: false, reason: 'unsupported_crit_header' };
+  }
+
+  // A provider that publishes its keys signs with them. A token signed with the shared secret is then not from it.
+  const publishesKeys = Boolean(jwksUri || (Array.isArray(jwks) ? jwks.length : jwks && Array.isArray(jwks.keys) && jwks.keys.length));
+  if (alg === 'HS256' && publishesKeys) {
+    return { valid: false, reason: 'disallowed_alg' };
   }
 
   const signingInput = `${parts[0]}.${parts[1]}`;

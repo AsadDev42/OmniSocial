@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const dns = require('node:dns');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
+const { safeFetch } = require('./pinned-fetch');
 const { normalizePlatformName, getChannelSpec } = require('./channels/registry');
 const { findNextOpenSlot } = require('./scheduler');
 const { enqueueWebhookEvent } = require('./webhooks-dispatcher');
@@ -377,7 +378,7 @@ async function fetchFeedXmlSafe(url, opts = {}) {
   const dnsCheck = await verifyPublicDnsHost(urlCheck.url, lookupImpl);
   if (!dnsCheck.ok) throw new Error(dnsCheck.error);
 
-  const res = await fetchImpl(urlCheck.url, {
+  const res = await safeFetch(fetchImpl)(urlCheck.url, {
     method: 'GET',
     redirect: 'error',
     headers: {

@@ -36,7 +36,7 @@ function isEnterpriseEmbedEnabled(env = process.env) {
 
 function deriveEmbedSigningKey(jwtSecret) {
   if (!jwtSecret || typeof jwtSecret !== 'string') {
-    throw new Error('JWT signing secret is required for headless embed token operations.');
+    throw Object.assign(new Error('JWT signing secret is required for headless embed token operations.'), { status: 503 });
   }
   return crypto.createHmac('sha256', jwtSecret).update('omnisocial-enterprise-embed-v1', 'utf8').digest();
 }
@@ -85,7 +85,7 @@ function validateLogoUrl(raw) {
   if (s.length > 512 || CONTROL_CHARS_RE.test(s) || /\s/.test(s)) {
     return { ok: false, error: 'logo_url contains disallowed characters or exceeds 512 chars.' };
   }
-  if (s.startsWith('/') && !s.startsWith('//') && !s.includes('..')) {
+  if (s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') && !s.includes('..')) {
     return { ok: true, value: s };
   }
   let u;

@@ -224,10 +224,11 @@ function buildRedactedPostDebugExport(db, postId, now = new Date()) {
       `SELECT id, job_type, workspace_id, channel_key, run_at_utc, attempt, max_attempts,
               idempotency_key, state, verify_hold, payload_json, result_json, last_error, created_at, updated_at
        FROM workflow_jobs
-       WHERE (workspace_id = ? OR workspace_id IS NULL)
+       WHERE (workspace_id = ? OR workspace_id IS NULL) AND CASE WHEN json_valid(payload_json)
+             THEN CAST(COALESCE(json_extract(payload_json, '$.post_id'), json_extract(payload_json, '$.postId')) AS INTEGER) = ? ELSE 0 END
        ORDER BY id DESC
-       LIMIT 100`
-    ).all(postRow.workspace_id ?? -1);
+       LIMIT 500`
+    ).all(postRow.workspace_id ?? -1, id);
     workflowJobs = allJobs.filter((j) => {
       try {
         const payload = JSON.parse(j.payload_json || '{}');
@@ -243,10 +244,10 @@ function buildRedactedPostDebugExport(db, postId, now = new Date()) {
     auditTrail = db.prepare(
       `SELECT id, workspace_id, actor_user_id, action, target, detail, created_at
        FROM audit_log
-       WHERE workspace_id = ? AND (target = ? OR target LIKE ?)
+       WHERE workspace_id = ? AND target IN (?, ?)
        ORDER BY id DESC
        LIMIT 50`
-    ).all(postRow.workspace_id, `post:${id}`, `%${id}%`);
+    ).all(postRow.workspace_id, `post:${id}`, `post ${id}`);
   }
 
   const rawBundle = {

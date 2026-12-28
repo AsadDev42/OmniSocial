@@ -117,11 +117,13 @@ function createQrClient(env = process.env, fetchFn = globalThis.fetch) {
     if (!r.ok) return { ok: false, code: "qr_service_error", status: r.status, message: data.message || `QR service HTTP ${r.status}` };
     return { ok: true, ...data };
   };
+  // "." and ".." stay as they are when encoded and would lead to another address of the service.
+  const seg = (id) => { if (/^\.{0,2}$/.test(String(id ?? ""))) throw Object.assign(new Error("Unknown WhatsApp session."), { status: 400 }); return encodeURIComponent(id); };
   return {
     start: (workspaceId) => call("/session/start", { workspaceId }),       // -> {sessionId, qr, status:"awaiting_scan"}
-    status: (sessionId) => call(`/session/${encodeURIComponent(sessionId)}/status`),
-    send: (sessionId, to, text) => call(`/session/${encodeURIComponent(sessionId)}/send`, { to, text }),
-    logout: (sessionId) => call(`/session/${encodeURIComponent(sessionId)}/logout`, {}),
+    status: async (sessionId) => call(`/session/${seg(sessionId)}/status`),
+    send: async (sessionId, to, text) => call(`/session/${seg(sessionId)}/send`, { to, text }),
+    logout: async (sessionId) => call(`/session/${seg(sessionId)}/logout`, {}),
   };
 }
 const QR_NOT_CONNECTED = { ok: false, code: "not_connected", method: "qr_scan",

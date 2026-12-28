@@ -250,7 +250,7 @@ else (() => {
     (t?.targets || []).forEach(x => rows.has(key(x)) || rows.set(key(x), x));
     const list = [...rows.values()];
     postDialog({ title: t ? "Edit topic" : "New topic", okLabel: t ? "Save" : "Make topic", body: `<label class="flabel" for="tp-f-name">Name</label><input id="tp-f-name" dir="auto" autocomplete="off" placeholder="For example: Editing tips" value="${esc(t?.name || "")}">
-        <fieldset class="tp-colors"><legend class="flabel">Colour</legend>${COLORS.map(([k, l]) => `<label title="${l}"><input type="radio" name="tp-color" value="${k}" aria-label="${l}"${(t?.color || COLORS[topics.length % COLORS.length][0]) === k ? " checked" : ""}><i class="tp-dot tp-${k}" aria-hidden="true"></i></label>`).join("")}</fieldset>
+        <fieldset class="tp-colors"><legend class="flabel">Color</legend>${COLORS.map(([k, l]) => `<label title="${l}"><input type="radio" name="tp-color" value="${k}" aria-label="${l}"${(t?.color || COLORS[topics.length % COLORS.length][0]) === k ? " checked" : ""}><i class="tp-dot tp-${k}" aria-hidden="true"></i></label>`).join("")}</fieldset>
         <fieldset class="tp-pick"><legend class="flabel">Post to</legend>${list.map((x, i) => `<label><input type="checkbox" data-i="${i}"${had.has(key(x)) ? " checked" : ""}>${platChip(x.platform)}<span><b dir="auto">${esc(x.account || x.platform)}</b><small>${esc(x.account ? x.platform : "")}</small></span></label>`).join("") || '<p class="hintline">You have no accounts yet. Add one on the Accounts page, then choose it here.</p>'}</fieldset>`,
       wire: d => d.classList.add("tp-dlg"),
       onOk: d => {

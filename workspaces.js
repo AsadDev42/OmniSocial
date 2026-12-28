@@ -153,13 +153,15 @@
       if (reading) throw new Error("Another workspace is open for reading only");
       if (lasting && !shared.has(k) && !alive()) { if (!leaving) showLost(); throw new DOMException("This workspace was deleted in another tab", "InvalidStateError"); }
     };
+    /* Deleted in another tab: there is nothing left to take away here */
+    const lost = k => { if (!lasting || shared.has(k) || alive()) return false; if (!leaving) showLost(); return true; };
     const api = {
       /* starter data is for the first workspace: another one counts as "turned off" until someone loads it there */
       getItem(k) { k = String(k); if (isHidden(k)) return null; const v = rget(raw, real(k)); return v === null && lasting && view !== MAIN && k === "sm-demo-off" ? "1" : v; },
       setItem(k, v) { k = String(k); v = String(v); if (isHidden(k)) return; if (frozen) return; mayWrite(k); const same = lasting && rget(raw, real(k)) === v; rset(raw, real(k), v); if (lasting && !same) window.OmniSync?.touched(k); },
-      removeItem(k) { k = String(k); if (isHidden(k) || reading || frozen) return; rdel(raw, real(k)); if (lasting) window.OmniSync?.touched(k); },
+      removeItem(k) { k = String(k); if (isHidden(k) || reading || frozen || lost(k)) return; rdel(raw, real(k)); if (lasting) window.OmniSync?.touched(k); },
       key(i) { return names()[Number(i) || 0] ?? null; },
-      clear() { if (!reading) names().filter(k => !shared.has(k)).forEach(k => rdel(raw, real(k))); }
+      clear() { if (!reading && !frozen) names().filter(k => !shared.has(k) && !lost(k)).forEach(k => rdel(raw, real(k))); }
     };
     return new Proxy(Object.create(P), {
       get(t, p) {
@@ -329,7 +331,7 @@
     try {
       for (const k of Object.keys(window.localStorage)) {
         if (SHARED.has(k) || STAY.has(k)) continue;
-        const from = keyOf(cur, k), to = PRE + made.id + ":" + k, v = rget(L, from);
+        const from = keyOf(cur, k), to = PRE + made.id + ":" + k, v = rget(L, from); if (v === null) continue;
         try { rset(L, to, v); rdel(L, from); } catch { rdel(L, from); moved.push([from, to, v]); rset(L, to, v); continue; } // too large to be there twice
         moved.push([from, to, v]);
       }
@@ -549,7 +551,7 @@
     if (!d.open) d.showModal();
     return d;
   }
-  const colorField = (name, now) => `<fieldset class="ws-colors"><legend>Colour</legend>${COLORS.map(c => `<label title="${c[0].toUpperCase() + c.slice(1)}"><input type="radio" name="${name}" value="${c}"${c === now ? " checked" : ""}><span class="ws-tile" data-color="${c}"></span><span class="sr-only">${c}</span></label>`).join("")}</fieldset>`;
+  const colorField = (name, now) => `<fieldset class="ws-colors"><legend>Color</legend>${COLORS.map(c => `<label title="${c[0].toUpperCase() + c.slice(1)}"><input type="radio" name="${name}" value="${c}"${c === now ? " checked" : ""}><span class="ws-tile" data-color="${c}"></span><span class="sr-only">${c}</span></label>`).join("")}</fieldset>`;
   const usedLess = () => { const used = list.items.map(x => x.color); return COLORS.find(c => !used.includes(c)) || COLORS[list.items.length % COLORS.length]; };
   let newAccounts = [];
   function openNew(pre) {

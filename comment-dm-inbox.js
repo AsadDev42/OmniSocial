@@ -94,7 +94,7 @@
   let drawn = null;
   const now = () => { if (!drawn) { drawn = build(); queueMicrotask(() => { drawn = null; }); } return drawn; };
   /* A rule can have several public answers. For an answer by hand each comment gets one of them, always the same one. */
-  const publicText = i => { const list = parts.replyList(i.rule.reply); return message({ ...i.rule, message: list[i.row.id % list.length], link: "" }, i.row.sender); };
+  const publicText = i => { const list = parts.replyList(i.rule.reply); return message({ ...i.rule, message: list.length ? list[i.row.id % list.length] : "", link: "" }, i.row.sender); };
   const publicReply = x => { const i = now().byRow.get(x.id); return i && i.rule && i.rule.reply && i.word ? { text: publicText(i), from: "the public reply of this post's Comment to DM" } : null; };
   window.OmniCommentDmInbox = {
     waiting: id => now().posts.find(p => p.post.id === id)?.waiting || 0,
@@ -251,7 +251,7 @@
     return `<div class="cm-c cm-mine">${face(x.account || card.account || "You", "", "s")}<div class="cm-c-main"><div class="cm-bub"><b>${esc(x.account || card.account || "You")}</b><p>${esc(r.text)}</p>${r.photo ? `<img class="cm-pic-sent" src="${esc(r.photo)}" alt="Picture of this reply">` : ""}</div>
       <div class="cm-line">${r.at ? when("", r.at) : ""}<span class="cm-where"${r.sent === true ? ' data-on' : ""}>${esc(where)}</span>${more({ ref: id + ":" + n, label: "your reply" }, menu)}</div></div></div>`;
   }
-  const REACT_PAST = { like: "Liked", love: "Loved", heart: "Hearted", fav: "Favourited", up: "Upvoted", down: "Downvoted", dislike: "Disliked" };
+  const REACT_PAST = { like: "Liked", love: "Loved", heart: "Hearted", fav: "Favorited", up: "Upvoted", down: "Downvoted", dislike: "Disliked" };
   function commentHTML(x, all, card) {
     const id = x.id, i = all.byRow.get(id), site = siteName(x.platform), person = personOf(x), today = karachiDate(), name = who2(x), draft = x.draft && x.editing === undefined && inboxOpen.comment !== id;
     const reacted = reactionLabel(x.platform, x.reaction, "comment"), likeOn = !!x.reaction, realLike = canDo(x, "like"), first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], likeName = likeOn ? REACT_PAST[x.reaction] || reacted : first[1];
@@ -471,7 +471,7 @@
     }
     const r = ownRec(card), was = JSON.stringify(recs);
     r.own = [...r.own, { id: uid(), text, at: new Date().toISOString(), account: card.account, sent, photo: photo || "" }].slice(-50); r.draft = "";
-    if (!saveRecs()) { recs = cleanRecs(JSON.parse(was)); return; }
+    if (!saveRecs()) { recs = cleanRecs(JSON.parse(was)); if (sent === true) { waitBtn(false); toast("Your comment is on " + site + ", but this browser could not save it here. Do not send it again."); } return; }
     ownOpen = ""; ownPhoto = null; openCards.add(key); wantFocus = `[data-k="own:${CSS.escape(key)}"]`; render();
     if (sent === true) return toast("Your comment is on " + site);
     if (sent) return toast(site + " did not confirm it. Check the post before you send it again.");
@@ -489,7 +489,7 @@
     if (!inbox.includes(x)) return;
     if (fn(x) !== false) toast(done);
   }
-  const holdLike = new Set();
+  const holdLike = new Set(), deleting = new Set();
   async function like(x) {
     const site = siteName(x.platform), first = (PLATFORM_REACTIONS[x.platform] || [["like", "Like"]])[0], on = !x.reaction;
     const set = y => { y.reaction = on ? first[0] : ""; seen(y); if (y.likes !== undefined || canDo(y, "like")) { y.likes = Math.max(0, (y.likes || 0) + (canDo(y, "like") ? on ? 1 : -1 : 0)); if (!y.likes) delete y.likes; } };
@@ -511,7 +511,8 @@
   async function askDelete(x) {
     const site = siteName(x.platform); if (!canDo(x, "delete")) return remove(x, "Comment deleted from this list");
     if (!(await askConfirm("Delete this comment on " + site + "? This cannot be undone.", { okLabel: "Delete on " + site }))) return;
-    there(x, "delete", y => { remove(y, "Deleted on " + site); return false; });
+    if (deleting.has(x.id)) return; deleting.add(x.id);
+    try { await there(x, "delete", y => { remove(y, "Deleted on " + site); return false; }); } finally { deleting.delete(x.id); }
   }
 
   /* ---------- Forms in a dialog ---------- */
@@ -638,9 +639,9 @@
       const file = f.files[0]; f.remove(); if (!file) return;
       try {
         const bmp = await createImageBitmap(file), scale = Math.min(1, 320 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
-        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); const src = replyPhoto(c.toDataURL("image/jpeg", .72)); if (!src) throw Error("size");
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); bmp.close(); const src = replyPhoto(c.toDataURL("image/jpeg", .72)); if (!src) throw Error("size");
         if (inboxOpen.comment != null) replyPic = src; else if (ownOpen) ownPhoto = src; else return;
-        wantFocus = "#" + box().id; render();
+        if (box()) wantFocus = "#" + box().id; render();
       } catch { toast("This picture cannot be read. Choose a JPG, PNG or WebP file."); }
     });
     f.click();
@@ -715,7 +716,7 @@
     clear() { clearInboxFilters("comment"); }, load, "filters-close"() { showFilters(false); }, more(ref) { const c = document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`), n = c ? c.querySelectorAll(".cm-c[data-id]").length : 0; openCards.add(ref); render(); document.querySelector(`.cm-card[data-key="${CSS.escape(ref)}"]`)?.querySelectorAll(".cm-c[data-id]")[n]?.focus({ preventScroll: true }); },
     less(ref) { openCards.delete(ref); render(); }, cards() { cardsShown += CARDS; render(); }, view(ref) { openNotif({ go: "queue", ref: +ref, read: true }); },
     own(ref) { flushInboxDraft(); inboxOpen.comment = null; replyPic = ownPhoto = null; ownOpen = ref; wantFocus = "#cm-own-text"; render(); document.querySelector("#cm-list .cm-compose")?.scrollIntoView({ block: "nearest" }); },
-    "send-own": sendOwn, cancel: closeBox, picture: choosePicture, "no-pic"() { replyPic = ownPhoto = null; wantFocus = "#" + box().id; render(); }, "ai-next"(ref) { const x = answerable(cardOf(ref)); if (x) { openBox(x.id, true); writeInboxReplyAi(x.id, "comment"); } },
+    "send-own": sendOwn, cancel: closeBox, picture: choosePicture, "no-pic"() { replyPic = ownPhoto = null; if (box()) wantFocus = "#" + box().id; render(); }, "ai-next"(ref) { const x = answerable(cardOf(ref)); if (x) { openBox(x.id, true); writeInboxReplyAi(x.id, "comment"); } },
     emoji(ref, b) { togglePop(b, () => EMOJI.map(e => `<button type="button" data-cm="use-emoji" data-text="${e}" aria-label="Add ${e}">${e}</button>`).join("")); }, saved(ref, b) { const x = inbox.find(y => y.id === +ref); if (x) togglePop(b, () => savedHTML(x)); },
     "use-emoji"(ref, b) { insert(b.dataset.text); }, "use-saved"(ref, b) { closePops(); insertInboxQuickReply("comment", b.dataset.text); grow(box()); },
     "copy-own"(ref) { const o = ownOf(ref); if (o) copyText(o.o.text, "Comment copied"); },

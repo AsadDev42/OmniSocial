@@ -701,7 +701,9 @@
   const select = (name, list, value) => `<select id="ff-f-${name}" name="${name}">${list.map(([v, l]) => `<option value="${escH(v)}"${v === value ? " selected" : ""}>${escH(l)}</option>`).join("")}</select>`;
 
   const moneyOf = text => {
-    const t = String(text || "").replace(/[$,\s]/g, "");
+    // "250,50" is 250.50. A comma counts as a separator of thousands only with three digits after it.
+    let t = String(text || "").replace(/[$€£\s]/g, "");
+    t = /^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t) ? t.replaceAll(".", "").replace(",", ".") : /^\d+,\d{1,2}$/.test(t) ? t.replace(",", ".") : /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(t) ? t.replaceAll(",", "") : t;
     return t === "" ? null : /^\d{1,9}(\.\d{1,2})?$/.test(t) ? Number(t) : undefined;
   };
 

@@ -25,9 +25,10 @@
     const [main, second] = colors || [], out = [];
     if (!main) return out;
     const white = contrast(main, "#ffffff");
-    if (white < 1.5) out.push("Your main colour is almost white. A button in it is hard to see on a white page.");
-    else if (white < 4.5) out.push("White text is hard to read on your main colour, so buttons get dark text.");
-    if (second && contrast(main, second) < 3) out.push("Your first two colours are close to each other. Do not put text in one on the other.");
+    if (white < 1.5) out.push("Your main color is almost white. A button in it is hard to see on a white page.");
+    else if (inkOn(main) !== "#ffffff") out.push("White text is hard to read on your main color, so buttons get dark text.");
+    else if (white < 4.5) out.push("Text on your main color is a little hard to read. A darker color helps.");
+    if (second && contrast(main, second) < 3) out.push("Your first two colors are close to each other. Do not put text in one on the other.");
     return out;
   }
   /* The colours that lead in a picture. Clear colours come before greys, and the white of the paper is left out. */
@@ -251,6 +252,7 @@
       if (step) { at = (at + Number(step.dataset.bdStep) + pics.length) % pics.length; return paint(); }
       const off = e.target.id === "bd-mark-off", ok = e.target.id === "bd-mark-ok"; if (!off && !ok) return;
       const chosen = off || $("bd-mark-all")?.checked ? pics.filter(f => ok || f.from) : [pics[at]];
+      if (!chosen.length) return toast("No photo here has a logo to take off");
       d.querySelectorAll("button,input").forEach(x => { x.disabled = true; });
       const done = [];
       try {
@@ -287,8 +289,8 @@
       <figure><div class="bd-s-paper"><span class="bd-s-logo"></span><span><b dir="auto"></b><i>Social media report, last 30 days</i></span></div><figcaption>The top of a report</figcaption></figure></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-name">Business name</label><p class="hintline">Shown on reports and review links.</p></div><div class="bd-ctl"><input id="bd-name" type="text" maxlength="80" dir="auto" autocomplete="organization" placeholder="Your business"></div></div>
     <div class="bd-row"><div class="bd-what"><span class="flabel">Logo</span><p class="hintline">PNG or SVG without a background works best. The empty edge is cut off.</p></div><div class="bd-ctl bd-logos">${["light", "dark"].map(s => `<div class="bd-logo" data-side="${s}"><div class="bd-logo-pic"></div><div class="bd-logo-acts"><label class="ghost small bd-file"><input type="file" id="bd-logo-${s}" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Logo for ${s} backgrounds"><span></span></label><button type="button" class="ghost small" data-bd-act="unlogo" data-side="${s}" aria-label="Remove the logo for ${s} backgrounds" hidden>Remove</button></div></div>`).join("")}<p class="bd-notes" id="bd-logo-note" role="status"></p></div></div>
-    <div class="bd-row"><div class="bd-what"><span class="flabel">Colours</span><p class="hintline">Up to 6. The first is for buttons and links, the second goes beside it.</p></div><div class="bd-ctl"><div class="bd-colors" id="bd-colors" role="group" aria-label="Your colours"></div><div class="bd-edit" id="bd-edit" hidden><input type="color" id="bd-pick" aria-label="Choose the colour"><input type="text" id="bd-hex" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Colour code"><button type="button" class="ghost small" data-bd-act="first">Make it the main one</button><button type="button" class="ghost small" data-bd-act="uncolor">Remove</button></div>
-      <div class="bd-more"><button type="button" class="ghost small" data-bd-act="from-logo">Take colours from the logo</button><label class="ghost small bd-file"><input type="file" id="bd-from-pic" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Take colours from a picture"><span>Take colours from a picture</span></label></div><label class="bd-check"><input type="checkbox" id="bd-app"> <span>Use the main colour in the app too</span></label><p class="bd-notes" id="bd-color-note" role="status"></p></div></div>
+    <div class="bd-row"><div class="bd-what"><span class="flabel">Colors</span><p class="hintline">Up to 6. The first is for buttons and links, the second goes beside it.</p></div><div class="bd-ctl"><div class="bd-colors" id="bd-colors" role="group" aria-label="Your colors"></div><div class="bd-edit" id="bd-edit" hidden><input type="color" id="bd-pick" aria-label="Choose the color"><input type="text" id="bd-hex" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Color code"><button type="button" class="ghost small" data-bd-act="first">Make it the main one</button><button type="button" class="ghost small" data-bd-act="uncolor">Remove</button></div>
+      <div class="bd-more"><button type="button" class="ghost small" data-bd-act="from-logo">Take colors from the logo</button><label class="ghost small bd-file"><input type="file" id="bd-from-pic" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Take colors from a picture"><span>Take colors from a picture</span></label></div><label class="bd-check"><input type="checkbox" id="bd-app"> <span>Use the main color in the app too</span></label><p class="bd-notes" id="bd-color-note" role="status"></p></div></div>
     <div class="bd-row"><div class="bd-what"><span class="flabel">Fonts</span><p class="hintline">Every device has these, so pages open fast.</p></div><div class="bd-ctl bd-two"><label><span>Headings</span><select id="bd-head"></select></label><label><span>Text</span><select id="bd-text"></select></label></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-use">Words to use</label><p class="hintline">Put a comma between them. AI texts use them where they fit.</p></div><div class="bd-ctl"><textarea id="bd-use" rows="2" maxlength="400" dir="auto" placeholder="handmade, same day, Lahore"></textarea></div></div>
     <div class="bd-row"><div class="bd-what"><label class="flabel" for="bd-avoid">Words to avoid</label><p class="hintline">AI texts are told to leave these out. Check the text before you post it.</p></div><div class="bd-ctl"><textarea id="bd-avoid" rows="2" maxlength="400" dir="auto" placeholder="cheap, best ever"></textarea></div></div>
@@ -309,8 +311,8 @@
   function paintColors(root) {
     const { colors } = read(); picked = Math.min(picked, Math.max(0, colors.length - 1));
     const list = root.querySelector("#bd-colors");
-    list.innerHTML = colors.map((c, i) => `<button type="button" class="bd-color" data-bd-color="${i}" aria-pressed="${i === picked}" aria-label="${["Main colour", "Second colour"][i] || "Colour " + (i + 1)}, ${c}"><i></i><span>${["Main", "Second"][i] || c}</span></button>`).join("")
-      + (colors.length < MAX_COLORS ? `<button type="button" class="bd-color is-add" data-bd-act="color" aria-label="Add a colour"><i>+</i><span>Add</span></button>` : "");
+    list.innerHTML = colors.map((c, i) => `<button type="button" class="bd-color" data-bd-color="${i}" aria-pressed="${i === picked}" aria-label="${["Main color", "Second color"][i] || "Color " + (i + 1)}, ${c}"><i></i><span>${["Main", "Second"][i] || c}</span></button>`).join("")
+      + (colors.length < MAX_COLORS ? `<button type="button" class="bd-color is-add" data-bd-act="color" aria-label="Add a color"><i>+</i><span>Add</span></button>` : "");
     list.querySelectorAll("[data-bd-color] i").forEach((el, i) => el.style.setProperty("--c", colors[i]));
     root.querySelector("#bd-edit").hidden = !colors.length;
     if (colors.length) { root.querySelector("#bd-pick").value = colors[picked]; const hex = root.querySelector("#bd-hex"); if (document.activeElement !== hex) hex.value = colors[picked]; root.querySelector('[data-bd-act="first"]').hidden = picked === 0; }
@@ -357,8 +359,8 @@
     sayIt(root);
   }
   async function takeFrom(root, img) {
-    const next = await colorsOf(img); if (!next.length) return toast("No clear colours were found. Choose them by hand.");
-    picked = 0; setColors(root, next, next.length === 1 ? "1 colour taken" : next.length + " colours taken");
+    const next = await colorsOf(img); if (!next.length) return toast("No clear colors were found. Choose them by hand.");
+    picked = 0; setColors(root, next, next.length === 1 ? "1 color taken" : next.length + " colors taken");
   }
   function wire(root) {
     root.addEventListener("click", async e => {
@@ -366,7 +368,7 @@
       if (color) { picked = +color.dataset.bdColor; paintColors(root); return root.querySelector(`[data-bd-color="${picked}"]`).focus(); }
       if (tone) { const box = root.querySelector("#bd-tone"); box.value = TONES[+tone.dataset.bdTone][1]; return setTone(root, box.value); }
       if (act === "color") { const fresh = ["#1f6f5c", "#f2b134", "#1d4e89", "#d1495b", "#111113", "#f4efe6"].find(c => !b.colors.includes(c)); picked = b.colors.length; setColors(root, [...b.colors, fresh]); return root.querySelector("#bd-hex").focus(); }
-      if (act === "uncolor") { const gone = b.colors[picked]; setColors(root, b.colors.filter((_, i) => i !== picked), "Colour " + gone + " removed"); return (root.querySelector(`[data-bd-color="${picked}"]`) || root.querySelector('[data-bd-act="color"]')).focus(); }
+      if (act === "uncolor") { const gone = b.colors[picked]; setColors(root, b.colors.filter((_, i) => i !== picked), "Color " + gone + " removed"); return (root.querySelector(`[data-bd-color="${picked}"]`) || root.querySelector('[data-bd-act="color"]')).focus(); }
       if (act === "first") { const c = b.colors[picked]; picked = 0; setColors(root, [c, ...b.colors.filter(x => x !== c)]); return root.querySelector('[data-bd-color="0"]').focus(); }
       if (act === "unlogo") { const side = e.target.closest("[data-side]").dataset.side, old = b.logo[side]; if (save(x => { x.logo[side] = null; })) { paintLogos(root); paintSample(root); root.querySelector("#bd-logo-" + side).focus(); toast("Logo removed", () => { if (save(x => { x.logo[side] = old; })) repaint(); }); } }
       if (act === "from-logo") try { await takeFrom(root, await openPicture((b.logo.light || b.logo.dark).src)); } catch (err) { bad(err); }
@@ -377,7 +379,7 @@
       if (id === "bd-logo-light" || id === "bd-logo-dark") {
         const file = el.files[0], side = id.slice(8); el.value = ""; if (!file) return;
         try { const logo = await makeLogo(file), before = read(); if (!save(x => { x.logo[side] = logo; })) return; paintLogos(root); paintSample(root); sayIt(root);
-          if (!before.colors.length) { const found = await colorsOf(await openPicture(logo.src)); if (found.length) { picked = 0; setColors(root, found, "Logo added, and its colours taken"); } } } catch (err) { bad(err); }
+          if (!before.colors.length) { const found = await colorsOf(await openPicture(logo.src)); if (found.length) { picked = 0; setColors(root, found, "Logo added, and its colors taken"); } } } catch (err) { bad(err); }
       } else if (id === "bd-from-pic") { const file = el.files[0]; el.value = ""; if (file) try { await takeFrom(root, await openFile(file)); } catch (err) { bad(err); } }
       else if (id === "bd-name") setPrefs(root, { reportBrand: cut(el.value, 80) });
       else if (id === "bd-use") setWords(root, { use: cut(el.value, 400) });
@@ -387,7 +389,7 @@
       else if (id === "bd-hex" || id === "bd-pick") {
         const raw = el.value.trim().replace(/^#?/, "#"), hex = /^#[0-9a-f]{3}$/i.test(raw) ? "#" + [...raw.slice(1)].map(c => c + c).join("") : raw, { colors } = read();
         if (!HEX.test(hex)) { toast("Type a colour code such as #1f6f5c."); el.value = colors[picked]; return; }
-        if (colors.some((c, i) => c === hex.toLowerCase() && i !== picked)) { toast("This colour is already in your list."); el.value = colors[picked]; return; }
+        if (colors.some((c, i) => c === hex.toLowerCase() && i !== picked)) { toast("This color is already in your list."); el.value = colors[picked]; return; }
         colors[picked] = hex.toLowerCase(); setColors(root, colors); el.value = hex.toLowerCase();
       }
     });

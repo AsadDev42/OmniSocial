@@ -256,9 +256,10 @@ function registerOAuthProvider(app, db, {
       return res.status(403).json({ error: 'access_denied', error_description: 'Your workspace role does not permit the requested scopes.' });
     }
 
-    // Bind app to workspace/owner on first authorization if it came from public DCR
-    if (!appRow.workspace_id) {
-      db.prepare('UPDATE oauth_apps SET workspace_id = ?, owner_user_id = ? WHERE id = ?')
+    // Bind app to workspace/owner on first authorization if it came from public DCR.
+    // Only an owner or admin claims it; for anyone else the app stays unclaimed.
+    if (!appRow.workspace_id && ['owner', 'admin'].includes(liveRole)) {
+      db.prepare('UPDATE oauth_apps SET workspace_id = ?, owner_user_id = ? WHERE id = ? AND workspace_id IS NULL')
         .run(ctx.ws.id, req.userId, appRow.id);
     }
 
@@ -383,12 +384,16 @@ function registerOAuthProvider(app, db, {
       const refreshToken = `omni_ref_${crypto.randomBytes(24).toString('hex')}`;
       const expiresAt = new Date(nowMs + ACCESS_TTL_MS).toISOString();
 
-      db.prepare(
+      // The code itself is part of the condition, so two servers on one database cannot both spend it.
+      const spent = db.prepare(
         `UPDATE oauth_tokens
          SET code_hash = NULL, code_challenge = NULL,
              access_token_hash = ?, refresh_token_hash = ?, expires_at = ?
-         WHERE id = ?`
-      ).run(sha256(accessToken), sha256(refreshToken), expiresAt, tokenRow.id);
+         WHERE id = ? AND code_hash = ? AND revoked_at IS NULL`
+      ).run(sha256(accessToken), sha256(refreshToken), expiresAt, tokenRow.id, sha256(code));
+      if (Number(spent.changes) !== 1) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Authorization code is invalid or already used.' });
+      }
 
       let scopes = [];
       try { scopes = JSON.parse(tokenRow.scopes_json || '[]'); } catch { scopes = []; }
@@ -423,9 +428,13 @@ function registerOAuthProvider(app, db, {
       const nextRefresh = `omni_ref_${crypto.randomBytes(24).toString('hex')}`;
       const expiresAt = new Date(nowMs + ACCESS_TTL_MS).toISOString();
 
-      db.prepare(
-        `UPDATE oauth_tokens SET access_token_hash = ?, refresh_token_hash = ?, expires_at = ? WHERE id = ?`
-      ).run(sha256(nextAccess), sha256(nextRefresh), expiresAt, tokenRow.id);
+      const rotated = db.prepare(
+        `UPDATE oauth_tokens SET access_token_hash = ?, refresh_token_hash = ?, expires_at = ?
+         WHERE id = ? AND refresh_token_hash = ? AND revoked_at IS NULL`
+      ).run(sha256(nextAccess), sha256(nextRefresh), expiresAt, tokenRow.id, sha256(refresh));
+      if (Number(rotated.changes) !== 1) {
+        return res.status(400).json({ error: 'invalid_grant', error_description: 'Refresh token is invalid or revoked.' });
+      }
 
       let scopes = [];
       try { scopes = JSON.parse(tokenRow.scopes_json || '[]'); } catch { scopes = []; }
@@ -466,11 +475,14 @@ function registerOAuthProvider(app, db, {
     const rows = db.prepare(
       `SELECT a.id, a.workspace_id, a.owner_user_id, a.client_id, a.name,
               a.redirect_uris_json, a.scopes_json, a.is_dcr, a.created_at,
-              (SELECT COUNT(*) FROM oauth_tokens t WHERE t.client_id = a.client_id AND t.revoked_at IS NULL) AS active_tokens
+              (SELECT COUNT(*) FROM oauth_tokens t WHERE t.client_id = a.client_id AND t.revoked_at IS NULL
+                 AND (a.workspace_id IS NOT NULL OR t.workspace_id = ?)) AS active_tokens
        FROM oauth_apps a
        WHERE a.workspace_id = ? OR a.owner_user_id = ?
+          OR (a.workspace_id IS NULL AND EXISTS (SELECT 1 FROM oauth_tokens t
+                WHERE t.client_id = a.client_id AND t.workspace_id = ? AND t.revoked_at IS NULL))
        ORDER BY a.created_at DESC, a.id DESC`
-    ).all(ctx.ws.id, req.userId);
+    ).all(ctx.ws.id, ctx.ws.id, req.userId, ctx.ws.id);
     const apps = rows.map((r) => ({
       id: r.id,
       workspace_id: r.workspace_id,
@@ -495,6 +507,17 @@ function registerOAuthProvider(app, db, {
         return res.status(403).json({ error: 'Admin or owner permission required to revoke OAuth apps.' });
       }
     } else if (appRow.owner_user_id !== req.userId) {
+      // Nobody has claimed this app, and other teams may use it. An admin ends the access to their own teams only.
+      const own = db.prepare('SELECT id, workspace_id, agent_id FROM oauth_tokens WHERE client_id = ? AND revoked_at IS NULL').all(appRow.client_id)
+        .filter((t) => t.workspace_id && ['admin', 'owner'].includes(getLiveWorkspaceRole(db, t.workspace_id, req.userId)));
+      const nowIso = new Date().toISOString();
+      for (const t of own) {
+        db.prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE id = ?').run(nowIso, t.id);
+        if (t.agent_id && trustEngine) {
+          try { trustEngine.revokeAgentIdentity(t.workspace_id, t.agent_id, 'oauth_app_deleted'); } catch { /* ignore */ }
+        }
+      }
+      if (own.length) return res.json({ ok: true, revoked: true, id: appRow.id });
       return res.status(403).json({ error: 'Not authorized to revoke this OAuth app.' });
     }
     const tokens = db.prepare('SELECT workspace_id, agent_id FROM oauth_tokens WHERE client_id = ? AND revoked_at IS NULL').all(appRow.client_id);

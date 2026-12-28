@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v124",
- "notes": "Fixed service-worker update cache busting, stopped website background app downloads, synced changelog and pricing copy, and synced Vercel.",
+ "cache": "omnisocial-v125",
+ "notes": "Safer sign-in and webhooks, honest messages when a save fails, tweets in the assistant, and a menu on Help, Privacy and Terms.",
  "released": "2026-12-28",
- "version": "124"
+ "version": "125"
 }

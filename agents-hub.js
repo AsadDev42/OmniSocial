@@ -1665,9 +1665,16 @@
           return;
         }
       }
-      const token = testerCustomKey || hooks()?.getBackend?.()?.token || "";
+      // The sign-in goes only to the server it belongs to. Another address gets a request without it, or with a key typed here.
+      const signedIn = hooks()?.getBackend?.() || {}, home = safeServerUrl(signedIn.url || "");
+      const token = testerCustomKey || (home && home === base ? signedIn.token : "") || "";
       const ws = activeWorkspaceId();
-      const resolvedPath = ep.path.includes(":id") ? ep.path.replace(":id", "1") : ep.path;
+      let resolvedPath = ep.path;
+      if (resolvedPath.includes(":id")) {
+        const id = typeof askPrompt === "function" ? await askPrompt("Which id should this request use?", "") : "";
+        if (!id || !id.trim()) return;
+        resolvedPath = resolvedPath.replace(":id", encodeURIComponent(id.trim()));
+      }
       const targetUrl = base + resolvedPath + (ws && ep.method === "GET" && !resolvedPath.includes("?") ? `?workspace_id=${encodeURIComponent(String(ws))}` : "");
 
       testerBusy = true;
@@ -1681,6 +1688,7 @@
           method: ep.method,
           headers,
           body: hasBody && parsedBody !== undefined ? JSON.stringify(parsedBody) : undefined,
+          signal: AbortSignal.timeout(30000),
         });
         const ms = Math.round(performance.now() - t0);
         const text = await res.text();
@@ -1708,7 +1716,7 @@
           ok: false,
           ms: Math.round(performance.now() - t0),
           headersSummary: "",
-          bodyText: err?.message || "Network error — verify your OmniSocial backend is running.",
+          bodyText: err?.name === "TimeoutError" ? "The server did not answer within 30 seconds." : err?.message || "Network error — verify your OmniSocial backend is running.",
         };
       } finally {
         testerBusy = false;

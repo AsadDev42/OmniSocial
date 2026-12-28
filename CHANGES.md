@@ -2,6 +2,19 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 28 — GSD v125 QA report on v124: the real faults fixed
+
+- **How it was decided**: 369 findings of an outside report were checked against the code, the running app and the owner's decisions. Many repeat one theme, some are wrong, some go against a decision.
+- **Server**: sign-in codes and refresh tokens work once, also with two servers. Webhooks, feeds, sign-in providers and link shorteners check the address they really connect to (`pinned-fetch.js`). The mail login is not sent without encryption; `SMTP_STARTTLS=0` allows it. Sign-in with a company account comes back only to this server's own address.
+- **Two old addresses** (`/api/complete/team/invite`, `/team/role`) said "ok" without saving. They now answer 501 and name the right address.
+- **App**: failed saves say so. The API tester keeps the sign-in for its own server. "Write a tweet" picks X. A server address must look like one. "250,50" is 250.50.
+- **Website**: the thread tool cuts after sentences, spreadsheet cells that look like formulas are text, calendar files are right at 11 pm, old `/OmniSocial/` links work on Vercel (`vercel.json`), US spelling.
+- **Help, Privacy and Terms** have the menu, the footer and the theme button of the 404 page.
+- **Open from the report**: a consent screen for connected apps, stricter limits in the WhatsApp tool, the best-time table and small links on phones, the time zone on the Calendar, and a clean-up of the CSS.
+- **WhatsApp tool**: switching chats fast no longer shows the wrong messages, and a sent message shows once.
+- **Tests**: `backend/test/qa-report-v124.test.js`, the full backend suite and the gate.
+- **Not tested**: real mail server, real sign-in providers, real webhooks, real WhatsApp, a real phone. The WhatsApp tool was type-checked, not run.
+
 ## Dec 28 — GSD v124 Live update-check fix, website SW trim, and Vercel sync
 
 - **`update-check.js`**: On `controllerchange`, fetches `version.json` fresh instead of passing `"new"` (which fell back to the old `APP_VERSION` when busting HTTP caches). Unknown target versions now bust with `?omni-bust=<timestamp>`.

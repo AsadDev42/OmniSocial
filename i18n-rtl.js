@@ -1224,7 +1224,9 @@
     if (typeof fn !== "function") {
       throw new Error("Backend client unavailable");
     }
-    return fn(path, opts);
+    // beFetch sends the body as it gets it, so a plain object is turned into JSON here.
+    const plain = opts && opts.body && Object.getPrototypeOf(opts.body) === Object.prototype;
+    return fn(path, plain ? { ...opts, body: JSON.stringify(opts.body) } : opts);
   }
 
   async function loadNotifications() {
@@ -1298,8 +1300,8 @@
 
   async function markNotificationRead(id) {
     if (!id) return false;
-    const item = notifications.find((n) => String(n.id) === String(id));
-    if (item && !item.read) {
+    const item = notifications.find((n) => String(n.id) === String(id)), fresh = !!item && !item.read;
+    if (fresh) {
       item.read = true;
       item.read_at = new Date().toISOString();
       unreadCount = Math.max(0, unreadCount - 1);
@@ -1307,7 +1309,9 @@
     if (isSignedIn()) {
       try {
         await apiFetch(`/api/notifications/${encodeURIComponent(String(id))}/read`, { method: "POST" });
-      } catch {}
+      } catch {
+        if (fresh) { item.read = false; delete item.read_at; unreadCount += 1; notify("Could not mark it as read. Try again."); }
+      }
     }
     updateHeaderControls();
     renderNotifSettingsCard();
@@ -1316,6 +1320,7 @@
   }
 
   async function markAllNotificationsRead() {
+    const fresh = notifications.filter((n) => !n.read), before = unreadCount;
     for (const n of notifications) {
       if (!n.read) {
         n.read = true;
@@ -1326,7 +1331,11 @@
     if (isSignedIn()) {
       try {
         await apiFetch("/api/notifications/read-all", { method: "POST" });
-      } catch {}
+      } catch {
+        fresh.forEach((n) => { n.read = false; delete n.read_at; });
+        unreadCount = before;
+        notify("Could not mark them as read. Try again.");
+      }
     }
     updateHeaderControls();
     renderNotifSettingsCard();

@@ -651,7 +651,10 @@
           }))
           .filter(x => x.body);
       }
-    } catch {}
+    } catch {
+      // The next save would write over what cannot be read, so it is put aside first.
+      try { const raw = localStorage.getItem(SAVED_REPLIES_KEY); if (raw) localStorage.setItem(SAVED_REPLIES_KEY + "-unreadable", raw); } catch { /* storage is blocked or full */ }
+    }
     return DEFAULT_SAVED_REPLIES.map(item => ({ ...item }));
   }
   function persistSavedReplies(items) {
@@ -678,7 +681,7 @@
       const raw = JSON.stringify(threadMetaMap);
       localStorage.setItem(THREAD_META_KEY, raw);
       window.recordBackupBaselineKey?.(THREAD_META_KEY, raw);
-    } catch {}
+    } catch { toast("Could not save this. Browser storage may be full."); }
   }
   function metaScopeKey(convId) {
     if (localMode) return "local:" + convId;

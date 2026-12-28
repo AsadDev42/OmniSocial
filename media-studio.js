@@ -755,6 +755,7 @@
         tx.objectStore(IDB_STORE).delete(id);
         tx.addEventListener("complete", () => resolve(true));
         tx.addEventListener("error", () => resolve(false));
+        tx.addEventListener("abort", () => resolve(false));
       } catch {
         resolve(false);
       }
@@ -1117,6 +1118,9 @@
         ) {
           throw serverErr;
         }
+        if (serverErr?.status === 401 || serverErr?.status === 403) {
+          throw new Error("Your server did not take the file. Log in again, then add it once more.");
+        }
         // Offline / network fallback to IndexedDB when server is unreachable
         if (validation.kind === "video" && fileOrBlob.size > MAX_OFFLINE_VIDEO_BYTES) {
           throw new Error("Server upload failed and video exceeds the 100 MB offline browser fallback limit.");
@@ -1136,7 +1140,7 @@
         return {
           asset: savedOffline,
           mode: "offline_fallback",
-          notice: "Server unreachable — saved safely to offline browser IndexedDB.",
+          notice: serverErr?.status ? "Your server had a problem, so the file is only in this browser." : "Your server could not be reached, so the file is only in this browser.",
         };
       }
     }
@@ -1710,6 +1714,7 @@
       }
       img.addEventListener("load", () => {
         designImageCache.set(src, img);
+        if (designImageCache.size > 60) designImageCache.delete(designImageCache.keys().next().value);
         resolve(img);
       }, { once: true });
       img.addEventListener("error", () => resolve(null), { once: true });
