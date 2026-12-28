@@ -800,7 +800,7 @@
       }
       if (!works) return `${wrap[0]}${wrap[2]}${anchor}><div class="s-form" role="region" aria-label="Form not available">${head}<small>This form is not accepting entries.</small></div>${wrap[1]}`;
       const pagePath = next?.page && nextHref ? "/" + nextHref : "/";
-      const attrs = way === "whatsapp" ? ` action="${escH(to.url)}" method="GET" target="_blank"`
+      const attrs = way === "whatsapp" ? ` action="${escH(to.url)}" method="GET" target="_blank" rel="noopener noreferrer"`
         : way === "email" ? ` action="${escH(to.url)}" method="POST" enctype="text/plain"`
         : way === "netlify" ? ` name="${escH(netlifyName(proj, pg, i))}" action="${escH(pagePath)}" method="POST" data-netlify="true" netlify-honeypot="_gotcha"`
         : way === "omni" ? ` action="${escH(serverForm(b))}" method="POST"`
@@ -2952,7 +2952,7 @@
   const SWATCHES = [["#6d28d9", "Violet"], ["#1d4ed8", "Blue"], ["#0f766e", "Teal"], ["#15803d", "Green"], ["#b45309", "Amber"], ["#c2410c", "Orange"], ["#be123c", "Red"], ["#be185d", "Pink"], ["#171717", "Black"]];
   function accentNote(proj) {
     const v = pageLook(proj), ratio = contrast(v["--ac"], v["--on"]);
-    return `Button text is ${v["--on"] === "#ffffff" ? "white" : "black"} on this colour${ratio >= 4.5 ? ", which is easy to read." : ". It can be hard to read, so a darker colour is better."}${v["--link"] !== v["--ac"] ? " Links use a " + (proj.look?.theme === "dark" ? "lighter" : "darker") + " shade so they stay readable." : ""}`;
+    return `Button text is ${v["--on"] === "#ffffff" ? "white" : "black"} on this color${ratio >= 4.5 ? ", which is easy to read." : ". It can be hard to read, so a darker color is better."}${v["--link"] !== v["--ac"] ? " Links use a " + (proj.look?.theme === "dark" ? "lighter" : "darker") + " shade so they stay readable." : ""}`;
   }
   function lookPanel(proj) {
     const look = proj.look || {}, others = projects.filter(p => p !== proj);
@@ -4496,7 +4496,7 @@
       if (bio) return openProject(bio.id, "edit");
       if (typeof openSection === "function") openSection("sites");
       // After this click has finished, or it would close the menu again.
-      setTimeout(() => { if (active().length && !atHome) { atHome = true; render(); } $("site-new-project").open = true; $("site-gen-bio-btn").focus(); });
+      setTimeout(() => { if (active().length && !atHome) { atHome = true; render(); } const menu = $("site-new-project"); if (menu) menu.open = true; $("site-gen-bio-btn")?.focus(); });
     });
     copyBioBtn.after(btn);
   }

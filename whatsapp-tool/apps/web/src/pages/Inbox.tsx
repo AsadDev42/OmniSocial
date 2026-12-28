@@ -114,6 +114,7 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
     async (conversationId: string) => {
       try {
         const next = await listMessages(conversationId);
+        if (selectedIdRef.current !== conversationId) return; // another chat was opened while this one loaded
         // Keep the same array when nothing changed, so the thread does not jump while polling.
         setMessages((prev) => (sameThread(prev, next) ? prev : next));
       } catch (err) {
@@ -130,6 +131,7 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
           listDrafts({ status: "pending", conversationId }),
           getConversationAutoSend(conversationId),
         ]);
+        if (selectedIdRef.current !== conversationId) return;
         setAiDrafts(pending);
         setAutoSend(auto);
       } catch (err) {
@@ -239,7 +241,10 @@ export function Inbox({ onUnauthorized, focus }: InboxProps) {
     setError("");
     try {
       const message = await sendMessage(selectedId, draft.trim());
-      setMessages((prev) => [...prev, message]);
+      // The live connection can bring the same message before this answer arrives.
+      if (selectedIdRef.current === selectedId) {
+        setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      }
       setDraft("");
       void refreshConversations();
     } catch (err) {

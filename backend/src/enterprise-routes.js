@@ -178,8 +178,13 @@ function asyncRoute(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
     const status = Number.isInteger(err && err.status) && err.status >= 400 && err.status < 600
       ? err.status
-      : (err && err.code === 'SSRF_BLOCKED' ? 400 : 400);
-    res.status(status).json({
+      : 400;
+    // A fault of the database or the machine is not the caller's, and its words can name tables and files.
+    if (err && (/^(ERR_|SQLITE_)/.test(String(err.code || '')) || err.syscall || err instanceof TypeError || err instanceof ReferenceError) && !Number.isInteger(err.status)) {
+      console.error('Enterprise request failed:', err);
+      return res.status(500).json({ ok: false, error: 'Something went wrong on the server. Try again shortly.' });
+    }
+    return res.status(status).json({
       ok: false,
       ...(err && err.code ? { code: err.code } : {}),
       error: (err && err.message) || 'Enterprise request failed.',
@@ -323,6 +328,12 @@ function createEnterpriseRouter(db, deps = {}) {
     const proto = req.protocol || 'http';
     const host = typeof req.get === 'function' ? req.get('host') : '';
     const inferredRedirect = host ? `${proto}://${host}/api/auth/sso/${encodeURIComponent(req.params.provider)}/callback` : '';
+    // The answer of the provider comes back to this server's own address and to no other one the caller names.
+    const ownBase = String(env.OMNI_OAUTH_REDIRECT_BASE || env.PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '');
+    const ownCallback = ownBase ? `${ownBase}/api/auth/sso/${encodeURIComponent(req.params.provider)}/callback` : inferredRedirect;
+    if (src.redirect_uri && String(src.redirect_uri).trim() !== ownCallback) {
+      return res.status(400).json({ ok: false, code: 'INVALID_REDIRECT_URI', error: 'redirect_uri must be the sign-in address of this server.' });
+    }
     const result = await startSsoLogin(db, {
       provider: req.params.provider,
       redirectUri: src.redirect_uri || ((env.OMNI_OAUTH_REDIRECT_BASE || env.PUBLIC_ORIGIN)

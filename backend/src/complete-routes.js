@@ -309,7 +309,7 @@ function completeRouter(deps = {}) {
     return null;
   };
   const sameTenant = (record, req) => {
-    if (!record || !record.workspaceId) return true;
+    if (!record || !record.workspaceId) return false; // a record that names no workspace belongs to nobody here
     const scope = tenantScope(req);
     return !!scope && String(record.workspaceId) === String(scope);
   };
@@ -363,15 +363,16 @@ function completeRouter(deps = {}) {
     const allowed = gate;
     const { email, role } = req.body || {};
     if (!email || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request", message:"email + valid role required" });
-    res.json({ ok:true, invite:{ email, role, status:"pending", plan:allowed.plan, remaining:allowed.remaining,
-      note:"The invite email will be sent from the company email once the mail server is connected live." } });
+    // Nothing is stored or sent here, so it does not say so. The real invites are in the workspace routes.
+    res.status(501).json({ ok:false, code:"not_saved", plan:allowed.plan, remaining:allowed.remaining,
+      message:"This address does not save invites. Use POST /api/workspaces/:id/invite." });
   });
   r.post("/team/role", guard("team:role"), (req, res) => {
     const { userId, role } = req.body || {};
     if (!userId || !ROLES[role]) return res.status(400).json({ ok:false, code:"bad_request" });
     if (role === "owner" && req.user?.role !== "owner")
       return res.status(403).json({ ok:false, code:"forbidden", message:"Only owner can grant owner." });
-    res.json({ ok:true, userId, role });
+    res.status(501).json({ ok:false, code:"not_saved", message:"This address does not save roles. Use PUT /api/workspaces/:id/members/:memberId." });
   });
 
   r.get("/analytics/live-all", guard("analytics:read"), asyncRoute(async (req, res) => {

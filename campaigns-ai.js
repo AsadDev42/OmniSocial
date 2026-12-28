@@ -688,7 +688,6 @@
         reply: reviewed ? rawText.replace(/!+/g, ".") : appendDisclosure(rawText.replace(/!+/g, "."))
       };
     } catch {
-      if (timer) clearTimeout(timer);
       const hint = "Could not reach Ollama on this computer. Make sure it is running locally. Used a built-in rule draft instead.";
       return {
         ok: false,
@@ -697,6 +696,8 @@
         reason: hint,
         reply: baseReply
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -797,7 +798,7 @@
     agency: { label: "Agency or freelancer", ideas: [["Busy owners", "Owners of small businesses who post themselves and have no time for it", "The cities you work in", "26 to 50"], ["Marketing managers", "Marketing managers in small companies who need extra hands", "The countries you work in", "26 to 45"], ["New brands", "People who start a business and need everything from zero", "The cities you work in", "22 to 40"]], search: "marketing agency, video editor price, website designer" },
     software: { label: "Software or app", ideas: [["Doing it by hand", "Teams that still do this job in a spreadsheet", "The countries you sell to", "25 to 50"], ["Switching", "People who use another tool and are not happy with it", "The countries you sell to", "25 to 50"], ["The person who decides", "Team leads and owners in companies with 5 to 50 people", "The countries you sell to", "28 to 55"]], search: "best tool for, alternative to, software price" },
     property: { label: "Property", ideas: [["First home", "People who look for a first home and need clear prices", "The area of the property", ""], ["Moving for work", "People who move to the city for a job", "The city of the property", ""], ["Owners who sell", "Owners who think about selling and want to know the price", "The area you work in", ""]], search: "flat for sale, house for rent, property agent" },
-    event: { label: "Events, photo or video", ideas: [["Couples", "Couples who planned a date and now look for people to hire", "The cities you travel to", "22 to 38"], ["Company events", "People who organise events in companies", "The cities you travel to", "25 to 50"], ["Family moments", "Parents who want photos of a birth, birthday or school day", "Within 20 km of you", "25 to 45"]], search: "wedding photographer, event planner price, birthday photo shoot" },
+    event: { label: "Events, photo or video", ideas: [["Couples", "Couples who planned a date and now look for people to hire", "The cities you travel to", "22 to 38"], ["Company events", "People who organize events in companies", "The cities you travel to", "25 to 50"], ["Family moments", "Parents who want photos of a birth, birthday or school day", "Within 20 km of you", "25 to 45"]], search: "wedding photographer, event planner price, birthday photo shoot" },
     other: { label: "Something else", ideas: [["Best customers", "People like your three best customers. What do they do, and what did they need?", "Where your best customers live", ""], ["Has the problem today", "People who have the problem you solve right now", "Where you can deliver", ""], ["Knows you already", "People who follow you or visited your page before", "Where your followers live", ""]], search: "" }
   };
 
@@ -2434,7 +2435,7 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
 
   function resultsHTML(c) {
     const rows = resultRows(c), t = tally(rows), g = GOALS[c.goal], pl = plan(c), people = peopleOf(c), used = pl.total && t.spend !== null ? t.spend / pl.total : null;
-    const byAd = groups(c.log, r => r.adId || "").map(([id, list]) => { const a = c.ads.find(x => x.id === id); return { name: a?.name || (id ? "Deleted ad" : "Not split by ad"), pic: a?.src, cur: c.currency, t: tally(list) }; });
+    const byAd = groups(rows, r => r.adId || "").map(([id, list]) => { const a = c.ads.find(x => x.id === id); return { name: a?.name || (id ? "Deleted ad" : "Not split by ad"), pic: a?.src, cur: c.currency, t: tally(list) }; });
     const byPlat = groups(rows, r => r.platform || "").map(([id, list]) => ({ name: PLATFORMS[id]?.label || "Not split by platform", icon: id, cur: c.currency, t: tally(list) }));
     const costs = [["Spent", money(c.currency, t.spend)], ["Per click", money(c.currency, t.cpc === null ? null : Math.round(t.cpc * 100) / 100)], ...(["traffic", "awareness"].includes(c.goal) && t.leads === null ? [] : [["Per " + (g.key === "leads" ? g.one : "lead"), money(c.currency, t.cpl === null ? null : Math.round(t.cpl * 100) / 100)]]), ...(t.sales !== null ? [["Sales", money(c.currency, t.sales)], ["Back for each 1 spent", times(t.back)]] : [])];
     const add = `<section class="mod-card camp-stack camp-add" aria-labelledby="cr-add"><div class="mod-card-head"><h3 id="cr-add">${editLog ? editLog === "earlier" ? "Edit earlier totals" : "Edit entry" : "Add results"}</h3>${editLog ? "" : `<div class="mod-tabs" role="group" aria-label="How">${[["type", "Type them in"], ["file", "Import a file"]].map(([v, l]) => `<button type="button" id="camp-how-${v}" data-camp-how="${v}" aria-pressed="${v === addBy}">${l}</button>`).join("")}</div>`}</div>
@@ -2548,11 +2549,11 @@ ${c.ads.map(a => `<h2>${escH(a.name)}</h2>${a.src ? `<p><img src="${escH(a.src)}
   }
 
   function deleteLog(rowId) {
-    const c = get(openId), before = structuredClone(campaigns.find(x => x.id === openId)), id = openId;
+    const before = structuredClone(campaigns.find(x => x.id === openId)), id = openId, gone = before?.log?.find(r => r.id === rowId);
     if (!edit(id, x => { if (rowId === "earlier") Object.assign(x, { spend: null, clicks: null, leads: null }); else x.log = x.log.filter(r => r.id !== rowId); })) return;
     if (editLog === rowId) editLog = "";
     paintAds();
-    toast("Entry deleted.", () => { if (edit(id, x => { if (rowId === "earlier") Object.assign(x, { spend: before.spend, clicks: before.clicks, leads: before.leads }); else x.log.push(c.log.find(r => r.id === rowId)); })) paintAds(); });
+    toast("Entry deleted.", () => { if (edit(id, x => { if (rowId === "earlier") Object.assign(x, { spend: before.spend, clicks: before.clicks, leads: before.leads }); else if (gone && !x.log.some(r => r.id === rowId)) x.log.push(gone); })) paintAds(); });
   }
 
   function logCsv(c) {

@@ -56,8 +56,10 @@ try {
   };
 })();
 function saveOmniTheme(theme) {
-  localStorage.setItem("sm-theme", theme);
-  localStorage.setItem("sm-theme-version", "2");
+  try {
+    localStorage.setItem("sm-theme", theme);
+    localStorage.setItem("sm-theme-version", "2");
+  } catch { return; } /* storage is blocked or full: the theme holds until the page is closed */
   if (typeof window.recordBackupBaseline === "function") window.recordBackupBaseline("sm-theme", theme);
 }
 /* Cycle 26 (690): keep browser chrome in sync on every route. */

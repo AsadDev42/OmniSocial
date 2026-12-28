@@ -25,7 +25,8 @@ if (!['active', 'off'].includes(schedulerMode)) {
 const db = openDb();
 const app = createApp(db, { schedulerMode });
 const { loadKey } = require('./crypto-box');
-const tokenKey = loadKey(null, process.env.JWT_SECRET);
+let tokenKey;
+try { tokenKey = loadKey(null, process.env.JWT_SECRET); } catch (err) { db.close(); throw err; }
 // Cycle 17 (462): scheduler tab shuru hota hai jab server asal mein sun
 // raha ho, port busy ho to publish round pehle nahi chal jata
 let schedulerTimer = null;

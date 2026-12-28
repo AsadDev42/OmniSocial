@@ -6,6 +6,7 @@
 const crypto = require('node:crypto');
 const dns = require('node:dns');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
+const { safeFetch } = require('./pinned-fetch');
 
 const SHORTLINK_PROVIDERS = Object.freeze(['local', 'dub', 'shortio', 'kutt', 'linkdrip']);
 const RESERVED_SLUGS = new Set(['api', 'admin', 'health', 'oauth', 'mcp', 'share', 'login', 'register', 'r']);
@@ -98,7 +99,7 @@ function findSlug(db, slug) {
 function hashUserAgent(userAgent, dateStr = new Date().toISOString().slice(0, 10)) {
   const ua = String(userAgent || 'unknown').slice(0, 300);
   // Daily rotating salted hash prevents cross-day fingerprinting & stores zero raw PII/IP
-  return crypto.createHash('sha256').update(`omni-ua:${dateStr}:${ua}`).digest('hex').slice(0, 16);
+  return crypto.createHmac('sha256', process.env.JWT_SECRET || 'omni-ua').update(`omni-ua:${dateStr}:${ua}`).digest('hex').slice(0, 16);
 }
 
 function sanitizeReferrer(rawRef) {
@@ -122,7 +123,7 @@ async function createByokExternalShortUrl({ provider, targetUrl, slug, apiKey, d
   if (!cleanKey) {
     throw new Error(`provider_api_key is required when provider is "${provider}".`);
   }
-  const fn = fetchImpl || globalThis.fetch;
+  const fn = safeFetch(fetchImpl || globalThis.fetch);
   const dnsLookup = lookupImpl || ((host, o) => dns.promises.lookup(host, o));
 
   let endpoint = '';

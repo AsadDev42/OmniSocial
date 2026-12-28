@@ -35,10 +35,16 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="design-tokens.css">
 <link rel="stylesheet" href="help.css">
+<link rel="stylesheet" href="page-chrome.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="legal-head"><a href="./" aria-label="OmniSocial home"><img class="logo-lockup mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="logo-lockup mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a></header>
+<header class="site-chrome-header"><nav class="site-chrome-nav" aria-label="Website">
+<a class="page-brand" href="website/" aria-label="OmniSocial home"><img class="mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a>
+<a href="website/features.html">Features</a><a href="website/pricing.html">Pricing</a><a href="website/faq.html">FAQ</a><a href="help.html" aria-current="page">Help</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a>
+<button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch to dark theme">Dark theme</button>
+<a href="index.html">Open planner</a>
+</nav></header>
 <main class="wrap" id="main" tabindex="-1">
 <h1>Help</h1>
 <p>OmniSocial is a social media scheduler, inbox tracker and analytics notebook in one browser tool. It is still in development and is not live with real social accounts yet, so publishing works by copy-paste today. Start with the queue below; export a backup before you clear browser data.</p>
@@ -71,5 +77,12 @@
 <p>Followers and reach are typed in by hand for now, per platform and per account, with the date you choose. The change from the last record is shown next to it. Live numbers need a connected analytics source, which is not live yet; until then the tool shows only what you entered.</p>
 <p class="links"><a href="index.html">Open the tool</a><a href="website/">Back to the website</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></p>
 </main>
+<footer class="site-chrome-footer"><div class="wrap">
+<div class="footer-brand"><a class="page-brand" href="website/" aria-label="OmniSocial home"><img class="mark-light" src="brand/omnisocial.svg" width="131" height="26" alt="OmniSocial"><img class="mark-dark" src="brand/omnisocial-dark.svg" width="131" height="26" alt="OmniSocial"></a><p>A browser-first social planner by Asad Farooq.</p></div>
+<div class="footer-group"><h2>Product</h2><a href="website/features.html">Features</a><a href="website/platforms.html">Platforms</a><a href="website/pricing.html">Pricing</a><a href="index.html">Open planner</a></div>
+<div class="footer-group"><h2>Resources</h2><a href="website/faq.html">FAQ</a><a href="help.html">Help center</a><a href="website/changelog.html">Changelog</a><a href="website/roadmap.html">Roadmap</a></div>
+<div class="footer-group"><h2>Policies</h2><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div>
+</div></footer>
+<script src="page-chrome.js" defer></script>
 </body>
 </html>

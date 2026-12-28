@@ -477,7 +477,7 @@
     if (act === "back") return write(p, "Sent back by " + nameOf(by) + ": " + text, x => { x.status = "draft"; }, "Sent back" + (writer(p, "to") ? " " + writer(p, "to") : "") + ". The post is a draft again");
     if (await setPostStatus(p.id, "ready", {}) !== true) return false;
     const last = p.history?.[p.history.length - 1];
-    if (last) { last.what = "Approved by " + nameOf(by) + (text ? ": " + text : ""); store.set("sm-posts", posts); }
+    if (last) { last.what = "Approved by " + nameOf(by) + (text ? ": " + text : ""); if (!store.set("sm-posts", posts)) toast(FULL); }
     after(); return true;
   }
 
@@ -568,10 +568,12 @@
     if (p.login && !(await removeMember(p.login.id, p.name, null, false, true))) { await putBack(); return false; }
     who.forEach((v, k) => { if (v !== id) return; if (heir && !k.startsWith("rev:")) who.set(k, heir); else who.delete(k); });
     if (reviewer === id) reviewer = "me";
-    dropMember(id); note(p.name + " was removed from the team"); saveMembers(); store.set("sm-posts", posts); keep();
+    dropMember(id); note(p.name + " was removed from the team"); const kept = [saveMembers(), store.set("sm-posts", posts), keep()].every(ok => ok !== false);
+    const back = async () => { members = was.members; saveMembers(); await putBack(); posts.forEach(x => { if (was.posts.includes(x.id)) x.assignee = id; }); store.set("sm-posts", posts); who = was.who; log = was.log; reviewer = was.reviewer; keep(); renderEmployees(); after(); };
+    if (!kept && !p.login) { await back(); return false; }
     if (panelFor === id) closeSidePanel(true);
     renderEmployees(); after();
-    const back = async () => { members = was.members; saveMembers(); await putBack(); posts.forEach(x => { if (was.posts.includes(x.id)) x.assignee = id; }); store.set("sm-posts", posts); who = was.who; log = was.log; reviewer = was.reviewer; keep(); renderEmployees(); after(); };
+    if (!kept) { toast(p.name + " is off the server team. " + FULL); return true; }
     toast(p.name + " removed" + (heir && undo.length ? ". Their work went to " + (heir === "me" ? "you" : nameOf(heir)) : ""), was.members.some(m => m.id === id) ? back : undefined);
     return true;
   }
@@ -686,7 +688,7 @@
     render(); if (tab === "reviews") freshReviews();
   }
   // Reviews others send in arrive while the list is open, without a reload.
-  async function freshReviews() { if (sec.classList.contains("active") && tab === "reviews" && !document.hidden && backend.token) { const n = waiting().length; await mergeTeamPosts(true); if (waiting().length !== n) render(); } }
+  async function freshReviews() { if (sec.classList.contains("active") && tab === "reviews" && !document.hidden && backend.token) { const key = () => waiting().map(p => p.id + ":" + (p.review_decision_version || "")).join(), was = key(); await mergeTeamPosts(true); if (key() !== was) render(); } }
   setInterval(freshReviews, 20000); document.addEventListener("visibilitychange", freshReviews);
   function render() {
     made = null;
@@ -723,7 +725,7 @@
   const ACT = {
     close: b => b.closest("dialog").close(),
     open: (b, id) => openPerson(id), see: (b, id) => openPerson(id, b.dataset.kind), give: (b, id) => openGive(id), edit: (b, id) => edit(id), role: (b, id) => changeRoleOf(id), main: (b, id) => handOver(id), accounts: (b, id) => chooseAccounts(id), remove: (b, id) => remove(id),
-    wa: (b, id) => window.open(waLink(person(id).phone), "_blank", "noopener"), mail: (b, id) => { location.href = "mailto:" + encodeURIComponent(person(id).email); },
+    wa: (b, id) => { const p = person(id); if (p?.phone) window.open(waLink(p.phone), "_blank", "noopener"); }, mail: (b, id) => { const p = person(id); if (p?.email) location.href = "mailto:" + encodeURIComponent(p.email); },
     free: () => toQueue("none"), queue: (b, id) => toQueue(id), log: (b, id) => { closeSidePanel(true); logFor = id; show("activity", true); }, all: b => { panelAll.add(b.dataset.kind); openPerson(panelFor); },
     item: b => { const x = itemOf(b); openItem(x.kind === "rev" ? "post" : x.kind, x.id); }, move: b => { const x = itemOf(b); choose(x.kind, x.id); }, off: b => { const x = itemOf(b); moveItem(x.kind, x.id, ""); },
     kind: b => { given.kind = b.dataset.kind; given.picked.clear(); $("#tm-taken").checked = noneFree(given.kind); paintGive(); $(`#tm-kinds [data-kind="${given.kind}"]`)?.focus(); },

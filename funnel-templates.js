@@ -449,7 +449,7 @@
       body.innerHTML = `<div class="ft-two"><form id="ft-form" novalidate>${goal.ask.map(answerField).join("")}<button type="submit" hidden></button></form><div class="ft-show"><div class="ft-shot" id="ft-shot"></div></div></div>`;
       preview($("ft-shot"));
     } else {
-      body.innerHTML = `<div class="ft-colours" role="group" aria-label="Main colour">${COLOURS.map(([hex, name]) => `<button type="button" class="ft-dot" data-ft-colour="${hex}" aria-label="${name}" title="${name}" aria-pressed="${(look.accent || goal.accent) === hex}"></button>`).join("")}</div>
+      body.innerHTML = `<div class="ft-colours" role="group" aria-label="Main color">${COLOURS.map(([hex, name]) => `<button type="button" class="ft-dot" data-ft-colour="${hex}" aria-label="${name}" title="${name}" aria-pressed="${(look.accent || goal.accent) === hex}"></button>`).join("")}</div>
         <ul class="ft-looks">${LOOKS.map(([key, name]) => `<li><button type="button" data-ft-look="${key}" aria-pressed="${(look.style ?? goal.style) === key}"><span class="ft-shot" data-ft-shot="${key}"></span><span>${name}</span></button></li>`).join("")}</ul>`;
       body.querySelectorAll("[data-ft-colour]").forEach(x => x.style.setProperty("--dot", x.dataset.ftColour));
       LOOKS.forEach(([key]) => preview(body.querySelector(`[data-ft-shot="${key}"]`), key));

@@ -15,8 +15,8 @@
     { id: "time", label: "Time and formats", desc: "Time zone, clock, first weekday, dates, numbers", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
     { id: "notifications", label: "Notifications", desc: "The bell, alerts, sounds, quiet hours", icon: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
     { id: "shortcuts", label: "Shortcuts", desc: "Keys that open pages", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>' },
-    { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, handle, colour, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
-    { id: "brand", label: "Brand", desc: "Business name, logo, colours, fonts, words, tone", icon: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.5-1.3-2.7 0-1 .8-1.6 1.9-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.500" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>' },
+    { id: "workspace", group: "workspace", label: "Workspace", desc: "Name, handle, color, currency", icon: '<path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/>' },
+    { id: "brand", label: "Brand", desc: "Business name, logo, colors, fonts, words, tone", icon: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.5-1.3-2.7 0-1 .8-1.6 1.9-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.500" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>' },
     { id: "posts", label: "Posting", desc: "What a new post starts with, endings, links", icon: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18 3l3 3-8 8H10v-3z"/>' },
     { id: "queue", label: "Queue times", desc: "When posts go out each day", icon: '<path d="M4 6h10M4 12h7M4 18h6"/><circle cx="17" cy="15" r="4.5"/><path d="M17 13v2l1.2 1"/>' },
     { id: "inbox", label: "Messages", desc: "Unread chats, ready-made replies, phone numbers", icon: '<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>' },
@@ -227,7 +227,7 @@
     try {
       const img = await createImageBitmap(f), side = Math.min(img.width, img.height), c = document.createElement("canvas");
       c.width = c.height = 128;
-      c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+      c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128); img.close();
       if (save({ photo: { src: c.toDataURL("image/jpeg", .86) } }, "Photo saved")) paintPhoto();
     } catch { toast("This photo could not be read. Try another one"); }
   });
@@ -667,8 +667,9 @@
       say("Ollama is running. Asking " + esc(model) + " for one line. The first time can take a minute…");
       const chat = await fetch(base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(90000),
         body: JSON.stringify({ model, stream: false, max_tokens: 40, messages: [{ role: "user", content: "Say hello to a customer in one short sentence." }] }) });
-      const text = String((await chat.json())?.choices?.[0]?.message?.content || "").trim();
-      if (!chat.ok || !text) throw new Error("empty");
+      if (!chat.ok) throw new Error("status");
+      const text = String((await chat.json().catch(() => null))?.choices?.[0]?.message?.content || "").trim();
+      if (!text) throw new Error("empty");
       say(`<b>It works.</b> ${esc(model)} wrote: “${esc(sliceChars(text, 200))}”`);
     } catch (err) {
       say(err.name === "TimeoutError" ? "<b>Ollama took too long to answer.</b> Try again, or choose a smaller model."
@@ -716,7 +717,7 @@
   panels.workspace.insertAdjacentHTML("beforeend", `<p class="sub">Only for this workspace. Use one for each brand or client.</p>
     ${WS ? row("Name", '<input id="st-ws-name" maxlength="60" autocomplete="off"><p class="field-error" id="st-ws-err" role="alert"></p>', "", "st-ws-name", "rename client brand")
       + row("Handle", '<input id="st-ws-handle" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@brand">', "", "st-ws-handle", "username")
-      + row("Colour", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the colour to violet">Reset</button>', "Used for buttons, links and the side bar", "", "color theme accent brand default") : ""}
+      + row("Color", '<div id="st-ws-colors"></div><button type="button" class="ghost small" id="st-ws-color-back" aria-label="Reset the color to violet">Reset</button>', "Used for buttons, links and the side bar", "", "color theme accent brand default") : ""}
     ${row("Currency", choose("st-money", "money", CURRENCIES.map(c => [c, c + ", " + new Intl.DisplayNames("en", { type: "currency" }).of(c)]), "USD"), "Changes the sign on deals and new campaigns. Amounts are not converted.", "st-money", "money dollar rupee pound euro dirham")}
     <h3>People and workspaces</h3>
     ${linkRow("My team", '<span id="st-team-n"></span>', 'data-go="team"', "roles members employees permission invite")}
@@ -739,7 +740,7 @@
     const own = WS.brandColor(), box = $("#st-ws-colors");
     box.innerHTML = WS.colorField("st-ws-color", WS.usesBrand() ? "" : w.color);
     if (!own) return;
-    $("fieldset", box).insertAdjacentHTML("beforeend", `<label title="Brand colour"><input type="radio" name="st-ws-color" value="brand"${WS.usesBrand() ? " checked" : ""}><span class="ws-tile"></span><span class="sr-only">brand colour</span></label>`);
+    $("fieldset", box).insertAdjacentHTML("beforeend", `<label title="Brand color"><input type="radio" name="st-ws-color" value="brand"${WS.usesBrand() ? " checked" : ""}><span class="ws-tile"></span><span class="sr-only">brand color</span></label>`);
     $("label:last-child .ws-tile", box).style.setProperty("--ws-c", own);
   }
   if (WS) {
@@ -815,7 +816,7 @@
   panels.sites.insertAdjacentHTML("beforeend", `<p class="sub">A new website or funnel starts with these. Projects you already have stay as they are.</p>
     ${row("Privacy policy", '<input id="st-site-privacy" type="url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="https://your-site.com/privacy"><p class="field-error" id="st-privacy-err" role="alert"></p>', "Linked at the bottom of every page", "st-site-privacy", "gdpr link legal")}
     ${textRow("Text at the bottom", "st-site-footer", "sites.footer", "", { area: true, max: 500, hold: "Bright Cafe, 12 Mall Road, Lahore", words: "footer address company" })}
-    ${textRow("Consent text", "st-site-consent", "sites.consent", "The words beside the tick box you add to a form", { area: true, max: 200, hold: "I agree to be contacted about my request.", words: "gdpr permission form" })}
+    ${textRow("Consent text", "st-site-consent", "sites.consent", "The words beside the checkbox you add to a form", { area: true, max: 200, hold: "I agree to be contacted about my request.", words: "gdpr permission form" })}
     ${linkRow("Domain and tracking", "Each project has its own, under Manage", 'data-go="sites"', "domain pixel analytics tracking id tag")}`);
   PAINT.sites = () => { if (document.activeElement?.id !== "st-site-privacy") { $("#st-site-privacy").value = at("sites.privacy") || ""; $("#st-privacy-err").textContent = ""; } };
   $("#st-site-privacy").addEventListener("change", e => {
@@ -948,7 +949,7 @@
   function offerUndo() {
     let old = null; try { old = JSON.parse(sessionStorage.getItem(UNDO) || "null"); sessionStorage.removeItem(UNDO); } catch { /* nothing to undo */ }
     if (!old?.data) return;
-    toast(old.name + " cleared", () => { try { Object.entries(old.data).forEach(([k, v]) => localStorage.setItem(k, v)); if (old.sync) window.OmniSync?.pause(false); location.reload(); } catch { toast("Could not bring it back. Import your backup instead"); } });
+    toast(old.name + " cleared", () => { try { Object.entries(old.data).forEach(([k, v]) => { if (v !== null) localStorage.setItem(k, v); }); if (old.sync) window.OmniSync?.pause(false); location.reload(); } catch { toast("Could not bring it back. Import your backup instead"); } });
   }
 
   /* ---------- plan ---------- */
@@ -979,7 +980,7 @@
   PAINT.help = () => {
     paintInstall();
     $("#st-ver").textContent = window.OMNISOCIAL_VERSION || "";
-    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outShort(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = '<p class="hintline">You seem to be offline. Open this page again when you are connected.</p>'; });
+    readVersion().then(v => { $("#st-news").innerHTML = `<b>${esc(outShort(v.released) || v.released || "")}</b><p>${esc(String(v.notes || "").replace(/^v\d+:\s*/, ""))}</p>`; }).catch(() => { $("#st-news").innerHTML = `<p class="hintline">${navigator.onLine === false ? "You seem to be offline. Open this page again when you are connected." : "The news could not be loaded. Try again later."}</p>`; });
   };
   $("#st-update").addEventListener("click", async () => {
     const out = $("#st-update-out"); out.textContent = "Checking…";

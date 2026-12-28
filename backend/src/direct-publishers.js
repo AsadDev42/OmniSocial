@@ -520,6 +520,8 @@ function isPrivateOrSpecialIp(rawIp) {
     const v4 = `${(h[6] >> 8) & 0xff}.${h[6] & 0xff}.${(h[7] >> 8) & 0xff}.${h[7] & 0xff}`;
     return isPrivateOrSpecialIpv4(v4);
   }
+  // Tunnel ranges carry an IPv4 address inside, which can be a private one.
+  if (h[0] === 0x2002 || (h[0] === 0x2001 && h[1] === 0) || (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 1)) return true;
   if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 Unique local
   if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 Link-local
   if ((h[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 Deprecated site-local

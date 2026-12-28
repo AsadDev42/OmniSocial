@@ -1697,9 +1697,10 @@ function createApp(db, options = {}) {
       // By the server's own mail the code goes out when the person asks for it, not at every sign-up.
       if (authWebhookUrl() || !authMailer()) issueAuthToken(user, 'verify').catch(() => {}); // Cycle 11 (318): webhook jawab ko nahi rokta
       const emailConfigured = Boolean(authWebhookUrl());
+      const mailReady = authEmailConfigured();
       res.status(201).json({ user: { ...user, email_verified: false },
         token: signToken({ sub: user.id, tv: 0 }, secret),
-        email_service_configured: emailConfigured,
+        email_service_configured: mailReady,
         email_verify: emailConfigured
           ? { configured: true, status: 'sending',
               message: 'The verify token is being sent by email/webhook. If it does not arrive, the email service may have a problem, contact the owner.' }
@@ -6391,8 +6392,9 @@ function createApp(db, options = {}) {
           plan: (options.completeDeps && options.completeDeps.plan) || process.env.OMNI_PLAN || 'free',
           teamSize,
         };
-      } catch {
-        req.user = { id: req.userId, workspaceId: `user:${req.userId}`, role: 'viewer' };
+      } catch (err) {
+        console.error('Team membership could not be read:', err && err.message);
+        return res.status(503).json({ ok: false, code: 'unavailable', message: 'The server could not read your team right now. Try again shortly.' });
       }
       return next();
     });

@@ -759,7 +759,8 @@
   const isPack = file => /\.zip$/i.test(file.name || "") || /zip/i.test(file.type || "");
   async function openPack(file) {
     const zipped = await unzip(file), key = [...zipped.keys()].find(k => /(^|\/)backup\.json$/.test(k)), entry = key && zipped.get(key);
-    if (!entry || entry.size > 10485760) return { text: "{}", note: "", restore: async () => "" };
+    if (entry && entry.size > 10485760) { toast("The text part of this backup is over 10 MB, so it cannot be read here"); throw new Error("backup too large"); }
+    if (!entry) return { text: "{}", note: "", restore: async () => "" };
     const text = await (await entry.read()).text(), base = key.slice(0, -11); let list = [], more = [];
     try { const d = JSON.parse(text); list = (Array.isArray(d.mediaFiles) ? d.mediaFiles : []).slice(0, 5000).map(f => ({ ...clean([f])[0], ...(f && f.kind === "file" ? { kind: "file" } : {}), from: zipped.get(base + String(f && f.path)) })).filter(f => f.id && f.from && f.from.size);
       more = (Array.isArray(d.otherFiles) ? d.otherFiles : []).slice(0, 5000).map(f => ({ kind: OTHER[Object.hasOwn(OTHER, f?.store) ? f.store : ""], rec: f?.rec, type: String(f?.type || ""), from: zipped.get(base + String(f?.path)) })).filter(f => f.kind && f.rec && f.kind[1].test(f.rec.id) && f.from?.size); } catch { /* importData says the file is not valid */ }

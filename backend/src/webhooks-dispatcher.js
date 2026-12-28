@@ -8,6 +8,7 @@ const dns = require('node:dns');
 const { encryptToken, decryptToken } = require('./crypto-box');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
 const { createJobStore } = require('./job-store');
+const { safeFetch } = require('./pinned-fetch');
 
 const WEBHOOK_EVENTS = Object.freeze([
   'post.published',
@@ -274,7 +275,7 @@ async function deliverWebhook(db, webhookRow, eventType, payload = {}, opts = {}
       } else {
         const sigHeader = signWebhookPayload(secret, timestampSec, rawBody);
         try {
-          const res = await fetchImpl(urlCheck.url, {
+          const res = await safeFetch(fetchImpl)(urlCheck.url, {
             method: 'POST',
             redirect: 'error',
             headers: {
@@ -332,7 +333,8 @@ function enqueueWebhookEvent(db, { workspaceId, eventType, payload = {}, idempot
     rows = db.prepare(
       `SELECT id, events_json FROM webhooks WHERE workspace_id = ? AND enabled = 1`
     ).all(workspaceId);
-  } catch {
+  } catch (err) {
+    console.error('Webhooks could not be read, so this event was not sent:', eventType, err && err.message);
     return { queued: 0, jobs: [] };
   }
   const matching = rows.filter((r) => {

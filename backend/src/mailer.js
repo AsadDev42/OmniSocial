@@ -152,7 +152,7 @@ function smtpMailer(env) {
     const attach = s => {
       socket = s;
       s.setEncoding("utf8");
-      s.on("data", chunk => { buffer += chunk; if (waiter) waiter(); });
+      s.on("data", chunk => { buffer += chunk; if (buffer.length > 65536) return fail(new Error("The mail server sent too much.")); if (waiter) waiter(); });
       s.on("error", fail);
       s.on("close", () => { if (!settled) fail(new Error("SMTP connection closed early.")); });
     };
@@ -178,7 +178,7 @@ function smtpMailer(env) {
       const greeting = await readReply();
       if (greeting.code !== 220) throw new Error(`SMTP greeting failed: ${greeting.code}`);
       let ehlo = await cmd(`EHLO ${ehloName}`, 250);
-      if (!implicitTls && wantStartTls && /STARTTLS/i.test(ehlo.text)) {
+      if (!implicitTls && wantStartTls && /^250[ -]STARTTLS\s*$/im.test(ehlo.text)) {
         await cmd("STARTTLS", 220);
         const plain = socket;
         plain.removeAllListeners("data"); plain.removeAllListeners("error"); plain.removeAllListeners("close");
@@ -187,6 +187,10 @@ function smtpMailer(env) {
         await new Promise((res, rej) => { socket.once("secureConnect", res); socket.once("error", rej); });
         ehlo = await cmd(`EHLO ${ehloName}`, 250);
       }
+      // The login is never sent in plain text over a network. Only the same machine, or SMTP_STARTTLS=0, may do without TLS.
+      const sameMachine = /^(localhost|127(?:\.\d{1,3}){3}|::1)$/i.test(host);
+      if (user && pass && !socket.encrypted && wantStartTls && !sameMachine)
+        throw Object.assign(new Error("The mail server offers no encrypted connection, so the login was not sent."), { code: "mailer_no_tls" });
       if (user && pass) {
         await cmd("AUTH LOGIN", 334);
         await cmd(Buffer.from(user, "utf8").toString("base64"), 334, "AUTH");

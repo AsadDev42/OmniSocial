@@ -5,6 +5,7 @@
 
 const dns = require('node:dns');
 const { validatePublicHttpsUrl, verifyPublicDnsHost } = require('./direct-publishers');
+const { safeFetch } = require('./pinned-fetch');
 const { parseFeedXml } = require('./rss-poller');
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -57,7 +58,7 @@ async function open(address, { fetchImpl, lookupImpl }) {
     if (!known.ok) throw problem(/^(?:Could not resolve|No DNS)/.test(known.error) ? 'This website was not found. Check the address.' : 'This address is not on the public internet.');
     let res;
     try {
-      res = await fetchImpl(allowed.url, {
+      res = await safeFetch(fetchImpl)(allowed.url, {
         method: 'GET',
         redirect: 'manual',
         headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8', 'User-Agent': 'OmniSocial-RSS-Poller/1.0' },

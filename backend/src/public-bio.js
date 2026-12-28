@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { validateTargetUrl } = require('./shortlinks');
 
-const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const themes = new Map([['light',['#fff','#18181b','#6634d9']],['dark',['#141415','#ededed','#a78bfa']]]);
 
 function normalize(body) {

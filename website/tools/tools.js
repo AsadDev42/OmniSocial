@@ -654,9 +654,11 @@
         }
         continue;
       }
-      const words = para.split(/\s+/);
+      // Whole sentences first. Only a sentence that is too long by itself is cut between words.
+      const sentences = para.replace(/([.!?؟۔…]["'”’)]*)\s+/gu, "$1\u0000").split("\u0000");
+      const parts = sentences.flatMap((s) => (getGraphemes(s).length <= budget ? [s] : s.split(/\s+/)));
       let current = "";
-      for (const word of words) {
+      for (const word of parts) {
         const candidate = current ? current + " " + word : word;
         if (getGraphemes(candidate).length <= budget) {
           current = candidate;
@@ -1349,7 +1351,8 @@
           showToast("Enter a valid URL and select at least one channel.");
           return;
         }
-        const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        // A cell that starts like a formula gets a quote mark in front, so a spreadsheet shows it as text.
+        const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/^(?=\s*[=+\-@|])/, "'").replace(/"/g, '""')}"`).join(",")).join("\n");
         downloadFile("omnisocial-utm-links.csv", csv, "text/csv;charset=utf-8");
         showToast("Downloaded UTM matrix CSV.");
       });
@@ -1807,7 +1810,7 @@
           {
             label: "Timezone difference (selected date)",
             val: deltaLabel,
-            sub: `Checked for ${refDate.toISOString().slice(0, 10)} (DST-aware)`,
+            sub: `Checked for ${[refDate.getFullYear(), String(refDate.getMonth() + 1).padStart(2, "0"), String(refDate.getDate()).padStart(2, "0")].join("-")} (DST-aware)`,
           },
         ];
         for (const c of cards) {
@@ -2005,13 +2008,12 @@
           d.setDate(d.getDate() + diff);
           const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
           const hh = String(slot.creatorHour).padStart(2, "0");
-          const hhEnd = String((slot.creatorHour + 1) % 24).padStart(2, "0");
           lines.push(
             "BEGIN:VEVENT",
             `UID:omnisocial-slot-${idx + 1}-${stamp}@omnisocial.local`,
             `DTSTAMP:${stamp}`,
             `DTSTART;TZID=${creatorTz}:${ymd}T${hh}0000`,
-            `DTEND;TZID=${creatorTz}:${ymd}T${hhEnd}0000`,
+            "DURATION:PT1H",
             `RRULE:FREQ=WEEKLY;BYDAY=${ICS_BYDAY[slot.creatorDay]}`,
             `SUMMARY:${profile.label} posting window (${tierLabel(slot.tier)})`,
             `DESCRIPTION:${profile.rationale}`,
