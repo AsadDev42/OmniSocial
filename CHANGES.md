@@ -2,6 +2,13 @@
 
 Use this file for implementation notes. [Owner prompts](docs/product/FEEDBACK.md) and [verification by request](docs/product/FEEDBACK-RECHECK.md) stay separate. Each entry describes what shipped to Git, why it matters, how to use it, and what still needs verification. Git publication alone does not confirm production deployment.
 
+## Dec 29 — GSD v126 Settings and Today in line with the other pages
+
+- **Settings**: every group of rows is in a white card, with one row layout in every tab. The menu has 13 lines instead of 20: pages that belong together share a line and stand as tabs on top (`PAIRS` in `settings-tabs.js`). No setting is gone, and every old address (`#settings/queue`) still opens its page.
+- **Today**: the same look. With posts in the queue, "Up next" comes right after the numbers and the steps that are left stand beside it. Finished steps are not listed. Follow-up due and Outreach status show three brands, "See all" opens the rest.
+- **Tests**: `backend/test/settings-today-layout.test.js`. Seen in the browser at 1366, 1000 and 390 px, light and dark.
+- **Not tested**: a real phone, a screen reader, Settings with a real server login.
+
 ## Dec 28 — GSD v125 QA report on v124: the real faults fixed
 
 - **How it was decided**: 369 findings of an outside report were checked against the code, the running app and the owner's decisions. Many repeat one theme, some are wrong, some go against a decision.

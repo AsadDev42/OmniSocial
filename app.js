@@ -1927,6 +1927,9 @@ function openDashStat(e){
   setQueueFilter(k);openSection("queue");
 }
 ["click","keydown"].forEach(t=>document.getElementById("dash-stats")?.addEventListener(t,openDashStat));
+const DASH_ROWS=3;
+/* "See all" beside a heading on Today, only when more is there than the page shows */
+function dashAll(id,show,words,page){const b=document.getElementById(id);if(!b)return;b.hidden=!show;b.textContent=words;b.dataset.args=JSON.stringify([page]);}
 function renderDash(){
   const now=new Date();
   renderLiveNext();
@@ -1956,14 +1959,16 @@ function renderDash(){
   document.getElementById("dash-next").innerHTML=next.length?next.map(p=>postHTML(p,true)).join(""):
     '<div class="empty">'+(posts.length?'<b>Nothing is waiting.</b> Every post is marked Posted. Write the next one and give it a date.':'<b>No posts yet.</b> Write the first one and give it a date.')+'<div class="emptyact"><button type="button" class="btn" data-act="openSection" data-ev="click" data-args=\'[\"composer\"]\'>Write a post</button></div></div>';
   const dueList=outreach.filter(o=>outGroup(o)==="due").sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); /* Cycle 18 (491) */
-  /* Cycle 31 (792): dashboard par pehlay 20 due, baqi outreach mein */
-  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,20).map(outreachHTML).join("")+(dueList.length>20?'<div class="empty">'+(dueList.length-20)+' more follow-ups due. See them all in Outreach.</div>':""):
+  /* Today shows the first few of each list, the rest is one press away */
+  dashAll("dash-due-all",dueList.length>DASH_ROWS,"See all "+dueList.length,"outreach");
+  document.getElementById("dash-due").innerHTML=dueList.length?dueList.slice(0,DASH_ROWS).map(outreachHTML).join(""):
     '<div class="empty"><b>No follow-ups due.</b> Day-'+followDays()[0]+' and day-'+(followDays()[0]+followDays()[1])+' reminders land here.</div>';
   renderChart("dash-chart");
   let day=0;const fu=outPlans()[0].steps.slice(1).map(s=>day+=Number(s.days)||0);
   document.getElementById("dash-fu").textContent=fu.length?"Day "+fu.join(", then day "):"No follow-ups in the plan";
-  const recent=outreach.filter(o=>!o.archived&&outGroup(o)!=="due").sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}).slice(0,4); /* Cycle 18 (491) */
-  document.getElementById("dash-outreach").innerHTML=recent.length?recent.map(outreachHTML).join(""):dueList.length?'<div class="empty">Every brand is in Follow-up due.</div>':
+  const recent=outreach.filter(o=>!o.archived&&outGroup(o)!=="due").sort((a,b)=>{const ka=a.statusDate||a.date,kb=b.statusDate||b.date;return kb>ka?1:kb<ka?-1:b.id-a.id;}); /* Cycle 18 (491) */
+  dashAll("dash-outreach-all",recent.length>DASH_ROWS,"See all "+recent.length,"outreach");
+  document.getElementById("dash-outreach").innerHTML=recent.length?recent.slice(0,DASH_ROWS).map(outreachHTML).join(""):dueList.length?'<div class="empty">Every brand is in Follow-up due.</div>':
     '<div class="empty"><b>No brands logged yet.</b> Add each brand you write to.<div class="emptyact"><button type="button" class="ghost" data-act="openSection" data-ev="click" data-args=\'[\"outreach\"]\'>Add a brand</button></div></div>';
   renderOnboard();renderNavCounts();renderBulkBar();
   if(postPageOpen("dashboard")&&!quietStats)countUp(document.getElementById("dash-stats"));
@@ -10986,16 +10991,19 @@ function renderOnboard(){
   // saath bhi khula rehta hai aur sach likha ata hai.
   const realConnected=!!backend.token&&connections.some(c=>c.status==="connected");
   const localMark=!backend.token&&connectedAccountCount()>0;
-  const starter=new Set(((store.get("sm-demo",{})||{}).ids||{})["sm-posts"]||[]),mine=posts.filter(p=>!starter.has(String(p.id))); /* what the workspace came with is not the first post of this person */
+  /* With posts in the queue the day's work comes first: the steps that are left stand beside it */
+  const rail=document.querySelector("#s-dashboard .rail"),stats=document.getElementById("dash-stats");
+  if(rail&&stats){if(posts.length){if(box.parentElement!==rail)rail.prepend(box);}else if(box.nextElementSibling!==stats)stats.before(box);}
   const steps=[
     {done:realConnected||localMark,title:backend.token?"Connect an account":"Add an account",sub:localMark?"You post there by hand. Log in to post from here.":"Approve on the platform screen. Password stays out.",btn:"Connect",go:"connect"},
-    {done:mine.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
-    {done:mine.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:mine.length?"Open queue":"Write a post",go:mine.length?"queue":"composer"}];
+    {done:posts.length>0,title:"Write your first post",sub:"Caption, platform, account. Preview checks the limit.",btn:"Write a post",go:"composer"},
+    {done:posts.some(p=>p.status==="ready"||p.status==="posted"),title:"Give it a date",sub:"Pick a time, mark Ready. Due today shows first.",btn:posts.length?"Open queue":"Write a post",go:posts.length?"queue":"composer"}];
   if(steps.every(x=>x.done)){box.innerHTML="";return;}
   if(dismissed){box.innerHTML="";return;} /* Settings, Appearance brings them back */
-  box.innerHTML=`<div class="onboard"><h2>Three steps to a working queue</h2>
-    <ol>${steps.map((x,i)=>`<li class="${x.done?"done":""}"><span class="stepnum" aria-hidden="true">${x.done?"✓":i+1}</span><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
-      ${x.done?'<span class="done-mark">Done</span>':`<button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button>`}</li>`).join("")}</ol>
+  const left=steps.filter(x=>!x.done);
+  box.innerHTML=`<div class="onboard"><h2>${left.length===3?"Three steps to a working queue":left.length===2?"Two steps left":"One step left"}</h2>
+    <ol>${left.map((x,i)=>`<li><span class="stepnum" aria-hidden="true">${i+1}</span><div class="step"><b>${esc(x.title)}</b><span>${esc(x.sub)}</span></div>
+      <button type="button" class="ghost small" data-act="openSection" data-ev="click" data-args='["${escArg(x.go)}"]'>${esc(x.btn)}</button></li>`).join("")}</ol>
     <div class="row mt4"><button type="button" class="plain" data-act="skipOnboard" data-ev="click">Skip for now</button></div></div>`;
 }
 function skipOnboard(){try{localStorage.setItem("sm-onboard-done","1")}catch(e){}renderOnboard();toast("Steps hidden",reopenOnboard);}

@@ -16,3 +16,63 @@ html[data-text="xl"] main>.section{zoom:1.2}
 html[data-motion="less"] :is(*,*::before,*::after){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-property:color,background-color,border-color,opacity!important;scroll-behavior:auto!important}
 html[data-motion="off"] :is(*,*::before,*::after,::backdrop){animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 
+/* ---------- The Settings page: white cards, one row layout, a short menu ---------- */
+#s-settings .st-shell{grid-template-columns:232px minmax(0,760px);gap:40px}
+#s-settings .st-tab{min-height:36px}
+#s-settings .st-tab[aria-selected="true"]{background:color-mix(in srgb,var(--color-accent) 14%,var(--color-surface));font-weight:650}
+#s-settings .st-tab[aria-selected="true"]>svg:first-child{color:var(--color-accent-text,var(--color-accent))}
+#s-settings .st-main{position:relative}
+#s-settings .st-subs{margin:0 0 20px}
+#s-settings .st-subs[hidden]{display:none}
+/* The open tab already says the name of the page */
+body #s-settings .has-subs>.st-panel>h2.sectitle{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body #s-settings .st-panel>.sub{margin:0 0 16px}
+#s-settings .st-panel h3{margin:28px 0 12px}
+#s-settings .st-panel h3+.hintline{margin:-8px 0 12px}
+#s-settings .has-subs>.st-panel>h2+h3{margin-top:0}
+
+/* The line above the first row lies under the edge of the card, whichever row is the first one shown */
+#s-settings .st-card{display:flow-root;overflow:clip;margin:0;padding:0 20px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+#s-settings .st-panel>h2+.st-card{margin-top:12px}
+#s-settings .has-subs>.st-panel>h2+.st-card{margin-top:0}
+#s-settings .st-card:not(:has(>:not([hidden]))){display:none}
+#s-settings .st-card :is(.st-row,.st-toggle,.st-day,.bd-row,.st-keys>div),#s-settings .st-card>:is(.row,.st-me,.st-meter,.st-now,#st-news){margin:-1px 0 0;border:0;border-top:1px solid var(--color-border)}
+#s-settings .st-card>:is(.row,.st-meter,.st-now,#st-news){padding-block:16px}
+#s-settings .st-card>.st-me{padding-block:20px}
+#s-settings .st-card .st-matrix tbody tr{border-color:var(--color-border)}
+#s-settings .st-card .st-bar{margin-top:0}
+#s-settings .st-card+.hintline{margin:12px 0 0}
+#s-settings .st-card+.st-card{margin-top:16px}
+#s-settings .st-card .st-hit{outline-offset:-2px}
+#s-settings .st-panel .st-form{border:1px solid var(--color-border);background:var(--color-surface)}
+#s-settings .st-panel .st-reset{margin:16px 0 0 -12px}
+#s-settings #be-form.st-card{padding-block:20px}
+#s-settings .st-two.st-card{display:grid;margin-bottom:0;padding-block:20px}
+#s-settings .st-two h3{margin:0 0 8px}
+body #s-settings #starter-data-card.st-card{margin:28px 0 0;padding:20px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)}
+#s-settings #starter-data-card h3{margin:0 0 4px}
+#s-settings #starter-data-card .hintline{margin:0 0 12px}
+
+/* Brand: the same rows as everywhere, with a wider place for logos and colors */
+#s-settings .bd-row{grid-template-columns:minmax(0,1fr) minmax(0,400px);padding-block:16px}
+#s-settings .bd-what .flabel{font-size:14px;line-height:20px;font-weight:500;color:var(--color-text)}
+#s-settings .bd-what .hintline{margin-top:2px;font-size:13px;line-height:20px}
+#s-settings .bd-sample{margin:0 0 16px;border:1px solid var(--color-border);background:var(--color-surface)}
+#s-settings :is(.bd-s-page,.bd-s-paper){border:1px solid var(--color-border)}
+
+@media(max-width:1100px){#s-settings .st-shell{grid-template-columns:208px minmax(0,1fr);gap:28px}}
+@media(max-width:760px){
+  #s-settings .st-shell{grid-template-columns:minmax(0,1fr);gap:0}
+  #s-settings .st-card{padding-inline:16px}
+  #s-settings .bd-row{grid-template-columns:minmax(0,1fr)}
+  #s-settings .st-panel .st-reset{margin-inline-start:0}
+  /* The list: one card for each group */
+  #s-settings .st-tab{min-height:52px;padding-inline:16px;border:1px solid var(--color-border);border-block-end:0;border-radius:0;background:var(--color-surface);font-weight:500}
+  #s-settings .st-tab[aria-selected="true"]{background:var(--color-surface);font-weight:500}
+  #s-settings .st-tab[aria-selected="true"]>svg:first-child{color:var(--color-text-secondary)}
+  #s-settings .st-group{padding:20px 4px 8px}
+  #s-settings .st-group:first-child{padding-top:4px}
+  #s-settings .st-group+.st-tab{border-start-start-radius:14px;border-start-end-radius:14px}
+  #s-settings .st-tab:is(:last-child,:has(+.st-group)){border-block-end:1px solid var(--color-border);border-end-start-radius:14px;border-end-end-radius:14px}
+}
+

@@ -31,10 +31,16 @@
     { id: "plan", label: "Plan", desc: "What you have today", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>' },
     { id: "help", label: "Help and version", desc: "Guides, contact, installing the app, what is new", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>' }
   ];
+  /* Pages that belong together share one line in the menu and stand as tabs above the page. Each keeps its own address. */
+  const PAIRS = [["Look and formats", "appearance", "time", "shortcuts"], ["Posts and times", "posts", "queue"], ["Messages and AI", "inbox", "ai"], ["Contacts and outreach", "contacts", "outreach"],
+    ["Connections and login", "connections", "login"], ["Backup and data", "backup", "data"]];
+  const pairOf = id => PAIRS.find(p => p.includes(id, 1));
+  const lineOf = id => pairOf(id)?.[1] || id; // the page whose menu line stands for this one
   const wsName = () => window.OmniWorkspaces?.current().name || "This workspace";
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("") || "Me").toUpperCase();
   /* A phone has no keys to press, so its list leaves Shortcuts out */
   const LISTED = matchMedia("(any-pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches ? TABS.filter(t => t.id !== "shortcuts") : TABS;
+  const MENU = LISTED.filter(t => lineOf(t.id) === t.id);
   const has = id => TABS.some(t => t.id === id);
   const isPhone = () => matchMedia("(max-width:760px)").matches || document.documentElement.classList.contains("phone-shell");
 
@@ -76,9 +82,9 @@
   shell.className = "st-shell";
   shell.innerHTML = `<div class="st-side"><input type="search" id="st-find" autocomplete="off" spellcheck="false" placeholder="Search settings" aria-label="Search settings" aria-controls="st-found">
     <div class="st-found" id="st-found" hidden></div><p class="sr-only" id="st-found-n" role="status"></p>
-    <div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${TABS.map(t =>
-    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab"${LISTED.includes(t) ? "" : " hidden"} data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
-    <div class="st-main"><button type="button" class="ghost st-back">${icon('<path d="m15 6-6 6 6 6"/>')}All settings</button></div>`;
+    <div class="st-nav" role="tablist" aria-orientation="vertical" aria-label="Settings">${MENU.map(t =>
+    `${t.group ? `<span class="st-group" role="presentation"${t.group === "workspace" ? " data-ws-name" : ""}>${t.group === "workspace" ? esc(wsName()) : t.group}</span>` : ""}<button type="button" role="tab" class="st-tab" data-gesture="${t.id === "ai" ? "assistant" : t.id}" id="st-tab-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}" aria-selected="false" tabindex="-1">${icon(t.icon)}<span class="st-tx">${pairOf(t.id)?.[0] || t.label}</span><svg class="st-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`).join("")}</div></div>
+    <div class="st-main"><button type="button" class="ghost st-back">${icon('<path d="m15 6-6 6 6 6"/>')}All settings</button><div class="v-tabs st-subs" role="tablist" hidden></div></div>`;
   const main = $(".st-main", shell), panels = {};
   for (const t of TABS) {
     let p = $(`[data-set="${t.id}"]`, sec);
@@ -86,13 +92,35 @@
     if (!$("h2", p)) p.insertAdjacentHTML("afterbegin", `<h2 class="sectitle">${t.label}</h2>`);
     $("h2", p).textContent = t.label;
     p.id = "st-panel-" + t.id; p.classList.add("st-panel");
-    p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", "st-tab-" + t.id);
+    p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", (pairOf(t.id) ? "st-sub-" : "st-tab-") + t.id);
     p.hidden = true; panels[t.id] = p; main.append(p);
   }
   sec.append(shell);
   // Other parts of the app add their own block to the end of Settings (the sample data card does).
   const adopt = () => [...sec.children].forEach(el => { if (el !== shell && !el.matches(".pagetitle,.sub,script,template")) { const end = $(".st-danger", panels.data); if (end) end.before(el); else panels.data.append(el); } });
   new MutationObserver(adopt).observe(sec, { childList: true });
+
+  /* Each group of rows lies in one white card. Headings, texts, lists and forms stay outside. Runs again when a part of a page is drawn later. */
+  const OUTSIDE = "h2,h3,.sub,.hintline,.v-rows,.st-new,.st-form,.st-reset,.plans-app,.bd-sample,.sync-banner,.sync-panel,input,#slot-save";
+  const OWN = "#be-form,#be-account,#starter-data-card,.st-two";
+  function boxUp(parent) {
+    let card = null;
+    for (const el of [...parent.children]) {
+      if (el.matches(OWN)) { el.classList.add("st-card"); card = null; }
+      else if (el.matches(".st-card")) card = el;
+      else if (el.matches(OUTSIDE) || (!el.childElementCount && !el.textContent.trim() && !el.id.startsWith("st-"))) card = null;
+      else if (el.matches(".bd") || $("h3", el)) { boxUp(el); card = null; }
+      else {
+        if (!card) { card = document.createElement("div"); card.className = "st-card"; el.before(card); }
+        card.append(el);
+      }
+    }
+  }
+  function boxAll() {
+    const was = document.activeElement, inside = main.contains(was);
+    for (const id in panels) boxUp(panels[id]);
+    if (inside && document.activeElement !== was) was.focus({ preventScroll: true });
+  }
 
   let current = "";
   const PAINT = {};
@@ -125,17 +153,35 @@
     done(id === "appearance" ? "light" : theme);
     toast(TABS.find(t => t.id === id).label + " is back to the defaults", () => { if (setPrefs(old)) { done(theme); if (id === "appearance") setPrefs(old); paint(id); } });
   }
+  /* The tabs above a page that shares its menu line with others */
+  const subs = $(".st-subs", main);
+  function paintSubs(id) {
+    const pair = pairOf(id); subs.hidden = !pair; main.classList.toggle("has-subs", !!pair);
+    if (!pair) return;
+    if (subs.dataset.of !== pair[1]) {
+      subs.dataset.of = pair[1]; subs.setAttribute("aria-label", pair[0]);
+      subs.innerHTML = TABS.filter(t => pair.includes(t.id, 1) && (LISTED.includes(t) || t.id === id)).map(t => `<button type="button" role="tab" class="st-sub" id="st-sub-${t.id}" data-tab="${t.id}" aria-controls="st-panel-${t.id}">${t.label}</button>`).join("");
+    }
+    $$(".st-sub", subs).forEach(b => { const on = b.dataset.tab === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+  }
+  subs.addEventListener("keydown", e => {
+    const all = $$(".st-sub", subs), i = all.indexOf(e.target), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (i < 0 || n === undefined) return;
+    e.preventDefault(); const next = all[(n + all.length) % all.length]; show(next.dataset.tab); next.focus({ preventScroll: true });
+  });
   function show(id, { focus = false, list = false } = {}) {
     if (!has(id)) id = "profile";
     const changed = current !== id;
     current = id;
     sec.classList.toggle("st-open", !list);
-    for (const t of TABS) {
-      const on = t.id === id, b = $("#st-tab-" + t.id);
+    for (const t of MENU) {
+      const on = t.id === lineOf(id), b = $("#st-tab-" + t.id);
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
-      panels[t.id].hidden = !on;
+      if (on) b.setAttribute("aria-controls", "st-panel-" + id);
     }
-    const nav = $(".st-nav", shell), at = $("#st-tab-" + id); // the list is longer than a small screen: keep the open page in view
+    for (const t of TABS) panels[t.id].hidden = t.id !== id;
+    paintSubs(id);
+    const nav = $(".st-nav", shell), at = $("#st-tab-" + lineOf(id)); // on a low screen the list may still be longer: keep the open page in view
     if (at.offsetTop < nav.scrollTop || at.offsetTop + at.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = at.offsetTop - nav.clientHeight / 2;
     part(id); paint(id);
     if (appPrefs().tab !== id) setPrefs({ tab: id });
@@ -159,24 +205,24 @@
     paint(current);
   });
   shell.addEventListener("click", e => {
-    const tab = e.target.closest(".st-tab"), to = e.target.closest("[data-go]"), pick = e.target.closest("[data-seg] [data-v]"), back = e.target.closest("[data-reset]");
+    const tab = e.target.closest(".st-tab,.st-sub"), to = e.target.closest("[data-go]"), pick = e.target.closest("[data-seg] [data-v]"), back = e.target.closest("[data-reset]");
     if (back) return resetTab(back.dataset.reset);
     if (pick) {
       const box = pick.closest("[data-seg]"), v = pick.dataset.v;
       if (saved(put(box.dataset.seg, v === box.dataset.def && !box.hasAttribute("data-keep") ? undefined : box.hasAttribute("data-num") ? +v : v))) after(box.dataset.seg);
       return paint(current);
     }
-    if (tab) return show(tab.dataset.tab, { focus: isPhone() });
+    if (tab) return show(tab.dataset.tab, { focus: isPhone() && tab.matches(".st-tab") });
     if (to) return openSection(has(to.dataset.go) ? "settings/" + to.dataset.go : to.dataset.go);
-    if (e.target.closest(".st-back")) { show(current, { list: true }); $("#st-tab-" + current).focus({ preventScroll: true }); $("#st-tab-" + current).scrollIntoView({ block: "nearest" }); }
+    if (e.target.closest(".st-back")) { show(current, { list: true }); const line = $("#st-tab-" + lineOf(current)); line.focus({ preventScroll: true }); line.scrollIntoView({ block: "nearest" }); }
   });
   $(".st-nav", shell).addEventListener("keydown", e => {
-    const i = LISTED.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
+    const i = MENU.findIndex(t => t.id === e.target.closest(".st-tab")?.dataset.tab);
     if (i < 0) return;
-    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: LISTED.length - 1 }[e.key];
+    const n = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: MENU.length - 1 }[e.key];
     if (n === undefined) return;
     e.preventDefault();
-    const next = LISTED[(n + LISTED.length) % LISTED.length];
+    const next = MENU[(n + MENU.length) % MENU.length];
     if (!isPhone()) show(next.id);
     $("#st-tab-" + next.id).focus({ preventScroll: isPhone() ? false : true });
   });
@@ -1025,6 +1071,9 @@
     el.addEventListener("change", () => { if (!el.value.trim() && el.dataset.def) el.value = el.dataset.def; after(el.dataset.pref); paint(current); });
   });
   for (const id in RESET) panels[id].insertAdjacentHTML("beforeend", `<button type="button" class="ghost v-quiet st-reset" data-reset="${id}" hidden>Reset this page</button>`);
+
+  boxAll();
+  new MutationObserver(boxAll).observe(main, { childList: true, subtree: true });
 
   /* ---------- search ---------- */
   /* Every row on every page, read from the page itself, so a new setting is found without a second list. */

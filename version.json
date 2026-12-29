@@ -1,6 +1,6 @@
 {
- "cache": "omnisocial-v125",
- "notes": "Safer sign-in and webhooks, honest messages when a save fails, tweets in the assistant, and a menu on Help, Privacy and Terms.",
- "released": "2026-12-28",
- "version": "125"
+ "cache": "omnisocial-v126",
+ "notes": "Settings in clear cards with a shorter menu, and a shorter Today with the next posts higher up.",
+ "released": "2026-12-29",
+ "version": "126"
 }
