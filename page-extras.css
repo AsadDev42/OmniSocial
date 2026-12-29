@@ -120,3 +120,17 @@ html[lang] #s-dashboard :is(.item .meta,.item .meta>span:not(.badge,.sup)){font-
   #s-comments .cm-line>:first-child{flex:1 1 100%;min-inline-size:0}
   #s-comments .pagehead :is(.btn,.ghost){padding-inline:12px}
 }
+
+/* Today: "See all" beside a heading, and the steps that are left beside the day's work */
+.dash-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.dash-h>.dash-all{flex:none;min-height:36px;padding-inline:8px;font-size:14px;font-weight:600;color:var(--color-accent-text,var(--color-accent))}
+.dash-h>.dash-all[hidden]{display:none}
+@media(max-width:760px){.dash-h>.dash-all{min-height:44px}}
+#s-dashboard .rail>#onboard:empty{display:none}
+@media(max-width:760px){html[lang] #s-dashboard .rail .onboard{margin:24px 0 0}}
+@media(min-width:761px){
+  #s-dashboard .rail .onboard{margin:4px 0 0}
+  #s-dashboard .rail .onboard ol{display:grid;grid-template-columns:minmax(0,1fr)}
+  #s-dashboard .rail .onboard ol>li{padding:0;border:0;background:none}
+  #s-dashboard .rail .onboard ol>li+li{padding-block-start:16px;border-block-start:1px solid var(--color-border)}
+}

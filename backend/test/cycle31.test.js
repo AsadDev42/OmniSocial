@@ -221,7 +221,7 @@ test('Cycle31 tool: sanitize, CSV, backup, performance nishaan', () => {
     'invisibleHandle', 'Cycle 31 (773)', 'Cycle 31 (774)',
     'Cycle 31 (775)', 'Cycle 31 (776)', 'Cycle 31 (777)',
     'Cycle 31 (778)', 'Cycle 31 (785)', 'Cycle 31 (791)',
-    'series.slice(-60)', 'dueList.slice(0,20)', 'rows.slice(0,200)',
+    'series.slice(-60)', 'dueList.slice(0,DASH_ROWS)', 'rows.slice(0,200)',
     'account not set', 'newInbox.length',
   ]) assert.ok(appJs.includes(marker), marker);
   assert.ok(!appJs.includes('class="pdot"'), 'analytics dot gaya');
