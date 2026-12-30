@@ -6,7 +6,7 @@
     "build": "node build.mjs"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist": "6.0.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "esbuild": "0.28.2",
